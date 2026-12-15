@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwordA — Арена Клинков</title>
+<link rel="stylesheet" href="css/fonts.css">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<!-- ИГРОВОЙ ИНТЕРФЕЙС -->
+<div id="hud" class="hidden">
+  <div class="vignette" id="hurt"></div>
+  <div id="topL" class="unit">
+    <div class="uname" id="pName">ВЫ</div>
+    <div class="meter"><span class="lbl">ЗДОРОВЬЕ</span><div class="bar hp"><i id="pHp"></i><b id="pHpT"></b></div></div>
+    <div class="meter"><span class="lbl">ВЫНОСЛИВОСТЬ <em id="pStNote"></em></span><div class="bar stam" id="pStBar"><u id="pStGhost"></u><i id="pSt"></i><s></s><b id="pStT"></b></div></div>
+    <div class="bodyRow">
+      <svg class="doll" id="pDoll" viewBox="0 0 60 124" shape-rendering="crispEdges" aria-hidden="true">
+        <circle data-z="head" cx="30" cy="12" r="10"/><rect data-z="torso" x="15" y="25" width="30" height="40" rx="4"/>
+        <rect data-z="arm" x="4" y="27" width="10" height="38" rx="3"/><rect data-z="arm" x="46" y="27" width="10" height="38" rx="3"/>
+        <rect data-z="leg" x="16" y="68" width="12" height="52" rx="3"/><rect data-z="leg" x="32" y="68" width="12" height="52" rx="3"/>
+      </svg>
+      <div class="chips" id="pChips"></div>
+    </div>
+  </div>
+  <div id="topR" class="unit right">
+    <div class="uname" id="eName">ЧЁРНЫЙ РЫЦАРЬ</div>
+    <div class="meter"><span class="lbl">ЗДОРОВЬЕ</span><div class="bar hp enemy"><i id="eHp"></i><b id="eHpT"></b></div></div>
+    <div class="meter"><span class="lbl">ВЫНОСЛИВОСТЬ <em id="eStNote"></em></span><div class="bar stam" id="eStBar"><u id="eStGhost"></u><i id="eSt"></i><s></s><b id="eStT"></b></div></div>
+    <div class="bodyRow">
+      <svg class="doll" id="eDoll" viewBox="0 0 60 124" shape-rendering="crispEdges" aria-hidden="true">
+        <circle data-z="head" cx="30" cy="12" r="10"/><rect data-z="torso" x="15" y="25" width="30" height="40" rx="4"/>
+        <rect data-z="arm" x="4" y="27" width="10" height="38" rx="3"/><rect data-z="arm" x="46" y="27" width="10" height="38" rx="3"/>
+        <rect data-z="leg" x="16" y="68" width="12" height="52" rx="3"/><rect data-z="leg" x="32" y="68" width="12" height="52" rx="3"/>
+      </svg>
+      <div class="chips" id="eChips"></div>
+    </div>
+  </div>
+  <div id="pips"></div>
+  <div id="banner"></div>
+  <div id="popups"></div>
+  <div id="cross"></div>
+  <div id="wheelBox"><canvas id="wheel" width="150" height="150"></canvas><div id="wheelTxt"></div></div>
+  <div id="stances"></div>
+  <div id="gripBox"></div>
+  <div id="stanceDesc"></div>
+  <div id="trainPanel" class="hidden">
+    <div class="ttl">ТРЕНИРОВКА</div>
+    <div class="tkeys"><span>R</span> сброс <span>T</span> броня мишени <span>Y</span> сдвинуть <span>G</span> выносливость</div>
+    <div id="dummyInfo"></div>
+    <div id="log"></div>
+  </div>
+  <div id="hint">ЛКМ + мышь — удар · ПКМ + мышь — защита · WASD — движение · Пробел — уклон · E — пинок · F — хват · 1–5 — стойки · Esc — пауза</div>
+</div>
+
+<!-- МЕНЮ -->
+<div id="menu" class="screen">
+  <div class="embers" id="embers"></div>
+  <div class="mLeft">
+    <div class="logo">
+      <div class="rune">✠ &nbsp; † &nbsp; ✠</div>
+      <h1>Sword<span>A</span></h1>
+      <svg class="blade" viewBox="0 0 300 24" aria-hidden="true"><path d="M2 12 L120 9 L150 6 L180 9 L298 12 L180 15 L150 18 L120 15 Z" fill="#9aa0ad"/><rect x="146" y="1" width="8" height="22" fill="#b79b5b"/><rect x="141" y="4" width="18" height="3" fill="#b79b5b"/><rect x="141" y="17" width="18" height="3" fill="#b79b5b"/></svg>
+      <div class="sub">АРЕНА КЛИНКОВ</div>
+    </div>
+    <nav class="codex" id="mainBtns">
+      <button class="mi" data-act="duel"><i class="num">I</i><span><b>Дуэль</b><small>до двух побед против ИИ</small></span></button>
+      <button class="mi" data-act="train"><i class="num">II</i><span><b>Тренировка</b><small>соломенная мишень и журнал ударов</small></span></button>
+      <button class="mi" data-act="settings"><i class="num">III</i><span><b>Устав</b><small>настройки игры</small></span></button>
+      <button class="mi" data-act="help"><i class="num">IV</i><span><b>Наставление</b><small>управление, стойки, приёмы</small></span></button>
+    </nav>
+    <div class="foot">Один меч. Один шанс. Никакой пощады.</div>
+  </div>
+  <aside class="mRight">
+    <div class="mapHead"><span>⚔</span> ПОЛЕ БИТВЫ <span>⚔</span></div>
+    <div class="maps" id="mapPick"></div>
+    <p class="mapDesc" id="mapDesc"></p>
+    <div class="memento">MEMENTO MORI</div>
+  </aside>
+</div>
+
+<div id="duelSetup" class="screen hidden">
+  <div class="frame setBox">
+    <h2>Дуэль</h2>
+    <div class="row"><label>Мастерство врага</label><div class="seg" data-key="diff"><button data-v="0">Новичок</button><button data-v="1" class="on">Воин</button><button data-v="2">Мастер</button><button data-v="3" class="lordBtn">Тёмный лорд</button></div></div>
+    <p class="note lordNote hidden" id="lordNote"><b>Тёмный лорд.</b> 150 здоровья и чёрные латы. Читает ваш замах и защиту, бьёт туда, куда вы не прикрылись, не устаёт и почти не шатается. Сила клинка выше на треть, а парировать его тяжелее. Честного боя не ждите.</p>
+    <div class="row" id="eArmorRow"><label>Доспех врага</label><div class="seg" data-key="eArmor"><button data-v="0">Ткань</button><button data-v="1" class="on">Кольчуга</button><button data-v="2">Латы</button></div></div>
+    <div class="row"><label>Ваш доспех</label><div class="seg" data-key="pArmor"><button data-v="0">Ткань</button><button data-v="1" class="on">Кольчуга</button><button data-v="2">Латы</button></div></div>
+    <div class="row"><label>Поле битвы</label><div class="seg" data-key="map"><button data-v="0" class="on">Собор</button><button data-v="1">Поляна</button><button data-v="2">Побоище</button></div></div>
+    <p class="note">До двух побед. Против лат рубящие удары почти бесполезны — используйте <b>полмеча</b> (F) и уколы в лицо, либо <b>мордхау</b>.</p>
+    <div class="row btns"><button class="btn big" data-act="startDuel">В бой</button><button class="btn" data-act="back">Назад</button></div>
+  </div>
+</div>
+
+<div id="settings" class="screen hidden">
+  <div class="frame setBox">
+    <h2>Настройки</h2>
+    <div class="row"><label>Чувствительность мыши</label><input type="range" id="sSens" min="0.4" max="2.5" step="0.05" value="1"><span id="sSensV">1.0</span></div>
+    <div class="row"><label>Громкость</label><input type="range" id="sVol" min="0" max="1" step="0.05" value="0.8"><span id="sVolV">80%</span></div>
+    <div class="row"><label>Музыка</label><div class="seg" data-key="music"><button data-v="1" class="on">Вкл</button><button data-v="0">Выкл</button></div></div>
+    <div class="row"><label>Подсказки по управлению</label><div class="seg" data-key="ctl"><button data-v="1" class="on">Вкл</button><button data-v="0">Выкл</button></div></div>
+    <div class="row"><label>Подсветка угрозы на колесе</label><div class="seg" data-key="hints"><button data-v="1" class="on">Вкл</button><button data-v="0">Выкл</button></div></div>
+    <div class="row"><label>Чёткость картинки</label><div class="seg" data-key="res"><button data-v="200">Грубая</button><button data-v="240" class="on">PS1</button><button data-v="360">Чётче</button></div></div>
+    <div class="row btns"><button class="btn" data-act="back">Назад</button></div>
+  </div>
+</div>
+
+<div id="help" class="screen hidden">
+  <div class="frame helpBox">
+    <h2>Управление и приёмы</h2>
+    <div class="cols">
+      <div>
+        <h3>Основное</h3>
+        <p><b>Вид от первого лица.</b> Взгляд сам следит за противником — вы управляете только мечом и ногами.</p>
+        <p><span class="k">W A S D</span> ходьба вперёд/назад и боком вокруг врага</p>
+        <p><span class="k">Пробел</span> быстрый уклон (мгновение неуязвимости)</p>
+        <p><span class="k">E</span> пинок: ломает защиту, отталкивает</p>
+        <p><span class="k">1–5</span> / колесо — стойки</p>
+        <p><span class="k">F</span> хват: меч → полмеча → мордхау</p>
+        <p><span class="k">Esc</span> пауза</p>
+        <h3>Удар</h3>
+        <p><span class="k">ЛКМ</span> зажать и <b>вести мышь</b> в сторону, куда пойдёт клинок. Отпустить — удар. Колесо направлений внизу показывает рез.</p>
+        <p>Просто <b>клик</b> или мышь по центру — <b>укол</b>. Лёгкое движение вверх/вниз — укол в голову/в ноги.</p>
+        <p>Дольше держите — сильнее и медленнее. Нажмите <span class="k">ПКМ</span> во время замаха — финт.</p>
+        <h3>Защита</h3>
+        <p><span class="k">ПКМ</span> зажать и вести мышь в сторону, <b>откуда летит клинок</b>. Точное направление — блок; соседнее — слабый блок.</p>
+        <p>Поднять защиту <b>в последний миг</b> — парирование: враг оглушён, ваш ответ сильнее.</p>
+      </div>
+      <div>
+        <h3>Стойки (Fechtbuch)</h3>
+        <p><b>1 Вом Таг</b> — быстрые рубящие сверху, сильный урон.</p>
+        <p><b>2 Окс</b> — быстрые уколы в голову, верхняя защита.</p>
+        <p><b>3 Плуг</b> — быстрые восходящие удары, низкая защита.</p>
+        <p><b>4 Альбер</b> — приманка; быстро восстанавливает силы.</p>
+        <p><b>5 Лангорт</b> — наибольшая дальность, самый быстрый укол.</p>
+        <h3>Хваты</h3>
+        <p><b>Меч</b> — сильные рубящие, длинные уколы.</p>
+        <p><b>Полмеча</b> — рука на клинке: точные уколы сквозь латы, крепкая защита, слабые рубящие.</p>
+        <p><b>Мордхау</b> — удар гардой как молотом: пробивает доспех, но дальность мала.</p>
+        <h3>Доспехи и раны</h3>
+        <p>Ткань — уязвим везде. Кольчуга — режущие слабее вдвое. Латы — рубящие почти бессильны; бейте в лицо, сочленения, колющими и молотом.</p>
+        <p><b>Раны.</b> Попадание в руку замедляет удары на 7 секунд, в ногу — ходьбу. Силуэт слева вверху окрашивается по полученному урону: жёлтый, оранжевый, красный.</p>
+        <p><b>Выносливость.</b> Тратится на удары, блоки, пинки и уклоны. На нуле вы ИЗМОТАНЫ: удары и защита закрыты, пока силы не вернутся к 30. Серая тень на полосе — только что потраченное.</p>
+        <h3>Тёмный лорд</h3>
+        <p>Нечестный противник: не устаёт, видит вашу защиту и бьёт мимо неё, почти не шатается. Побеждайте уклонами и парированием в последний миг.</p>
+      </div>
+    </div>
+    <div class="row btns"><button class="btn" data-act="back">Назад</button></div>
+  </div>
+</div>
+
+<div id="pause" class="screen hidden">
+  <div class="frame setBox">
+    <h2>Пауза</h2>
+    <div class="menuBox flat">
+      <button class="btn" data-act="resume">Продолжить</button>
+      <button class="btn" data-act="restart">Заново</button>
+      <button class="btn" data-act="help2">Управление</button>
+      <button class="btn" data-act="quit">В главное меню</button>
+    </div>
+  </div>
+</div>
+
+<div id="over" class="screen hidden">
+  <div class="frame setBox">
+    <h2 id="overT">Победа</h2>
+    <p id="overS" class="note"></p>
+    <div class="menuBox flat"><button class="btn" data-act="restart">Реванш</button><button class="btn" data-act="quit">В главное меню</button></div>
+  </div>
+</div>
+
+<div id="err" class="hidden"></div>
+
+<script src="js/math.js"></script>
+<script src="js/gl.js"></script>
+<script src="js/world.js"></script>
+<script src="js/maps.js"></script>
+<script src="js/combat.js"></script>
+<script src="js/fighter.js"></script>
+<script src="js/rig.js"></script>
+<script src="js/dummy.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

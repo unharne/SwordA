@@ -1,0 +1,230 @@
+'use strict';
+/* SwordA — игровой цикл: режимы «Дуэль» и «Тренировка», разрешение ударов, блоки/парирования, камера, частицы */
+class Game {
+  constructor(renderer, sound, ui) {
+    this.r = renderer; this.snd = sound; this.ui = ui; this.world = new World();
+    this.mode = null; this.paused = true; this.particles = []; this.flash = { v: 0, pos: [0, 2, 0] };
+    this.cam = { yaw: 0, pitch: 0, pos: [0, 1.7, -4], look: [0, 1.4, 0], up: [0, 1, 0], shake: 0, fov: 70 * Math.PI / 180 }; this.hitstop = 0; this.time = 0;
+    this.player = null; this.foe = null; this.ai = null; this.opts = { diff: 1, pArmor: 1, eArmor: 1, hints: true, map: 'cathedral' };
+    this.round = { state: 'none', t: 0, wins: [0, 0], n: 1 }; this.infStam = true; this.dummyPos = 0;
+  }
+  sfx(n, v = 1) { this.snd && this.snd.play(n, v); }
+  pp(f, dy) { return f === this.player ? 'self' : V.add(f.pos, [0, dy, 0]); } // у игрока (камера в его глазах) надписи идут в центр экрана
+
+  start(mode, opts) {
+    Object.assign(this.opts, opts || {}); this.mode = mode; this.setMap(this.opts.map); this.particles.length = 0;
+    this.player = new Fighter({ name: 'Вы', isPlayer: true, pos: [0, 0, -2.0], yaw: 0, armor: this.opts.pArmor, color: [0.14, 0.22, 0.5], skin: [0.75, 0.58, 0.47] });
+    this.player.game = this;
+    if (mode === 'duel') {
+      this.foe = new Fighter(this.opts.diff === 3
+        ? { name: 'Тёмный лорд', pos: [0, 0, 1.9], yaw: Math.PI, armor: 2, color: [0.07, 0.04, 0.09], skin: [0.5, 0.4, 0.4], maxHp: 150, lord: true }
+        : { name: 'Чёрный рыцарь', pos: [0, 0, 1.9], yaw: Math.PI, armor: this.opts.eArmor, color: [0.5, 0.06, 0.08], skin: [0.62, 0.48, 0.4] });
+      this.foe.game = this; this.foe.foe = this.player; this.player.foe = this.foe;
+      this.ai = new AI(this.foe, DIFFS[this.opts.diff]); this.round = { state: 'ready', t: 2.6, wins: [0, 0], n: 1 };
+      this.ui.banner('РАУНД 1', 'К бою!');
+    } else {
+      this.foe = new Dummy([0, 0, 0.3]); this.foe.armor = 0; this.player.foe = this.foe; this.ai = null;
+      this.round = { state: 'train', t: 0, wins: [0, 0], n: 1 }; this.infStam = true; this.dummyPos = 0;
+    }
+    this.snapCamera(); this.paused = false; this.snd.started = true;
+  }
+  setMap(id) { if (!this.world || this.world.map !== id) this.world = new World(id); this.world.clearBlood(); this.r.setEnv && this.r.setEnv(ENVS[id] || ENVS.cathedral); }
+  newRound() {
+    this.world.clearBlood(); this.particles.length = 0;
+    const p = this.player, e = this.foe;
+    p.reset(); e.reset(); p.pos = [0, 0, -2.0]; p.yaw = 0; e.pos = [0, 0, 1.9]; e.yaw = Math.PI;
+    this.ai = new AI(e, DIFFS[this.opts.diff]); this.round.state = 'ready'; this.round.t = 2.2; this.round.n++;
+    this.ui.banner('РАУНД ' + this.round.n, 'К бою!'); this.sfx('bell');
+  }
+  resetTraining() { if (this.mode === 'train') { this.foe.reset(); this.player.hp = 100; this.player.stam = 100; this.ui.clearLog(); } }
+  cycleDummyArmor() { if (this.mode === 'train') { this.foe.armor = (this.foe.armor + 1) % 3; this.sfx('ui'); } }
+  moveDummy() { if (this.mode === 'train') { this.dummyPos = (this.dummyPos + 1) % 4; const P = [[0, 0.3], [2.2, 1.4], [-2.4, 2.6], [0.4, 3.6]][this.dummyPos]; this.foe.pos = [P[0], 0, P[1]]; this.sfx('ui'); } }
+
+  // ===== частицы =====
+  spark(p, n, col, spd = 4, g = 9, size = 2.5, life = 0.45) {
+    for (let i = 0; i < n; i++) this.particles.push({ pos: p.slice(), vel: [rnd(-1, 1) * spd, rnd(-0.2, 1) * spd, rnd(-1, 1) * spd], col: col.slice(), size: size * rnd(0.6, 1.3), life: life * rnd(0.5, 1.2), max: life, g });
+  }
+  blood(p, dir, n) {
+    for (let i = 0; i < n; i++) this.particles.push({ pos: p.slice(), vel: [dir[0] * rnd(1, 4) + rnd(-1.5, 1.5), rnd(0.5, 3.5), dir[2] * rnd(1, 4) + rnd(-1.5, 1.5)], col: [0.5 + rnd(0, 0.3), 0.02, 0.03], size: rnd(2, 4), life: rnd(0.5, 1.1), max: 1, g: 11, blood: true });
+  }
+  updateParticles(dt) {
+    const P = this.particles;
+    for (let i = P.length - 1; i >= 0; i--) {
+      const p = P[i]; p.life -= dt;
+      if (p.life <= 0) { P.splice(i, 1); continue; }
+      p.vel[1] -= p.g * dt; p.pos[0] += p.vel[0] * dt; p.pos[1] += p.vel[1] * dt; p.pos[2] += p.vel[2] * dt;
+      if (p.pos[1] < 0.03) { if (p.blood && Math.random() < 0.35) this.world.addBlood(p.pos[0], p.pos[2], rnd(0.05, 0.2)); P.splice(i, 1); }
+    }
+    this.flash.v = Math.max(0, this.flash.v - dt * 7);
+  }
+  hitFx(p, kind, dir, n = 1) {
+    this.flash.v = 1; this.flash.pos = [p[0], p[1] + 0.3, p[2]];
+    if (kind === 'metal') this.spark(p, 12 * n, [1, 0.85, 0.4], 5);
+    else if (kind === 'clash') { this.spark(p, 22, [1, 0.9, 0.55], 6); this.spark(p, 8, [1, 1, 1], 3, 5, 3.5, 0.2); }
+    else if (kind === 'hay') this.spark(p, 12, [0.75, 0.6, 0.3], 3, 6, 3, 0.7);
+    else { this.blood(p, dir, 12 * n); if (p[1] < 1) this.world.addBlood(p[0] + dir[0] * 0.4, p[2] + dir[2] * 0.4, rnd(0.2, 0.5)); }
+  }
+
+  // ===== бой =====
+  guardRaise(f) { return 0.14 * f.stc.guardTime * (f.stc.guardFast.includes(f.gOct) ? 0.6 : 1) * (f.grip === 1 ? 0.85 : 1); }
+  coverage(def, A) {
+    const tol = def.grip === 1 ? 1 : 0, g = def.gOct;
+    let per, par;
+    if (!A.thrust) { const t = octVec(A.oct), need = octOf(t[0], -t[1]), d = octDist(g, need); per = d <= tol; par = d <= tol + 1; }
+    else {
+      const S = { head: [[1, 2, 3], [0, 4]], torso: [[0, 4], [1, 3, 5, 7]], leg: [[5, 6, 7], [0, 4]], arm: [[0, 4], [1, 3, 5, 7]] }[A.zone] || [[0, 4], [1, 3, 5, 7]];
+      per = S[0].includes(g) || (tol && S[1].includes(g)); par = per || S[1].includes(g);
+    }
+    return per ? 2 : par ? 1 : 0;
+  }
+  midBlade(att, def) {
+    const gp = def.rg ? V.lerp(def.rg.swG, def.rg.swTip, 0.55) : V.add(def.pos, [0, 1.3, 0]), ap = att.rg ? V.lerp(att.rg.swG, att.rg.swTip, 0.8) : gp;
+    return V.lerp(ap, gp, 0.5);
+  }
+  onKick(f) {
+    const e = f.foe; if (!e) return;
+    const d = V.dist(f.pos, e.pos), dir = V.norm(V.sub(e.pos, f.pos));
+    this.sfx('kick');
+    if (d > 1.35) return;
+    if (e.isDummy) { e.hit('torso', dir, 1); this.hitFx(V.add(e.pos, [0, 1, 0]), 'hay', dir); return; }
+    if (e.invuln > 0) return;
+    e.push(dir, 0.9); e.stam = Math.max(0, e.stam - 12);
+    e.stagger(e.state === 'guard' ? 0.75 : 0.55); this.cam.shake = Math.max(this.cam.shake, 0.12);
+    this.ui.popup('ПИНОК!', this.pp(e, 1.8), 'info'); this.hitFx(V.add(e.pos, [0, 0.9, 0]), 'metal', dir, 0.3);
+  }
+  onImpact(att) {
+    const def = att.foe, A = att.attack; if (!def) return;
+    const dist = V.dist(att.pos, def.pos), ok = dist <= att.reach() + BODY_R + 0.15;
+    const dir = V.norm(V.sub(def.pos, att.pos)), zone = A.zone, Z = ZONES[zone];
+    if (!ok) { A.whiff = true; return; }
+    const zp = def.isDummy ? def.zonePos(zone) : def.toWorld([Z.x * (Math.random() < 0.5 ? -1 : 1), Z.y, 0.15]);
+    if (def.isDummy) {
+      const coef = damageCoef(def.armor, A.kind, zone), dmg = Math.round(A.dmg * Z.mult * coef);
+      def.hit(zone, dir, A.power); this.hitFx(zp, def.armor ? 'metal' : 'hay', dir); this.sfx(def.armor ? 'plate' : 'thud');
+      this.cam.shake = Math.max(this.cam.shake, 0.08 + A.power * 0.05);
+      this.ui.hitLog({ zone: Z.name, dmg, kind: A.kind, thrust: A.thrust, name: A.thrust ? THRUST_NAME : CUTS[A.oct].name, power: A.power, armor: def.armor, coef });
+      this.ui.popup((dmg >= 1 ? dmg : '0') + (coef < 0.3 ? ' (броня)' : ''), zp, coef < 0.3 ? 'armor' : 'dmg');
+      return;
+    }
+    if (def.invuln > 0) { this.ui.popup('УВОРОТ', this.pp(def, 1.9), 'info'); A.whiff = true; return; }
+    // столкновение клинков
+    if (def.state === 'strike' && def.attack && !def.attack.impacted && def.st >= def.attack.dur * 0.5 - 0.14) {
+      const mp = this.midBlade(att, def); this.hitFx(mp, 'clash'); this.sfx('clang', 1.2); this.cam.shake = 0.25; this.hitstop = 0.06;
+      const w = A.power - def.attack.power; att.stagger(w < -0.2 ? 0.75 : 0.4); def.stagger(w > 0.2 ? 0.75 : 0.4);
+      att.push(V.mul(dir, -1), 0.4); def.push(dir, 0.4); att.stam = Math.max(0, att.stam - 6); def.stam = Math.max(0, def.stam - 6);
+      this.ui.popup('СКРЕЩИВАНИЕ', V.add(mp, [0, 0.3, 0]), 'info'); return;
+    }
+    // защита
+    if (def.state === 'guard') {
+      const raise = this.guardRaise(def);
+      if (def.gChange >= raise) {
+        const cov = this.coverage(def, A), mp = this.midBlade(att, def);
+        if (cov === 2) {
+          const late = def.gChange - raise;
+          if (late <= def.grp.parryWin * 0.9 * (att.lord ? 0.55 : 1)) {
+            att.stagger(0.8); att.stam = Math.max(0, att.stam - 12); def.riposte = 1.1;
+            this.hitFx(mp, 'clash'); this.sfx('parry'); this.cam.shake = 0.22; this.hitstop = 0.08; att.push(V.mul(dir, -1), 0.5);
+            this.ui.popup('ПАРИРОВАНИЕ!', this.pp(def, 2.0), 'good'); return;
+          }
+          const cost = A.dmg * 0.42 * def.stc.blockCost * def.grp.blockCost * def.arm.drain * (att.lord ? 1.7 : 1);
+          this.hitFx(mp, 'metal'); this.sfx('clang', 0.9); this.cam.shake = 0.14; att.push(V.mul(dir, -1), 0.25); def.push(dir, 0.18); att.recDur += 0.12;
+          if (def.stam < cost) { def.stam = 0; def.stagger(0.9); this.ui.popup('ЗАЩИТА ПРОБИТА', this.pp(def, 2.0), 'bad'); }
+          else { def.stam -= cost; this.ui.popup('БЛОК', this.pp(def, 2.0), 'info'); }
+          return;
+        }
+        if (cov === 1) { this.hitFx(mp, 'metal'); this.sfx('clang', 0.7); this.ui.popup('СЛАБЫЙ БЛОК', this.pp(def, 2.0), 'info'); this.applyHit(att, def, A, zp, dir, 0.4); def.stam = Math.max(0, def.stam - A.dmg * 0.3); return; }
+      }
+    }
+    this.applyHit(att, def, A, zp, dir, 1);
+  }
+  applyHit(att, def, A, zp, dir, mul) {
+    const zone = A.zone, Z = ZONES[zone]; let coef = damageCoef(def.armor, A.kind, zone);
+    if (att.lord) coef = Math.max(coef, 0.4);   // клинок лорда пробивает броню
+    let counter = (def.state === 'windup' || def.state === 'strike') ? 1.15 : 1;
+    let dmg = A.dmg * Z.mult * coef * mul * (att.riposte > 0 ? 1.3 : 1) * counter * (att.dmgMul || 1) * (def.lord ? 0.85 : 1);
+    dmg = Math.max(coef < 0.3 ? 1 : 2, Math.round(dmg));
+    def.hp -= dmg; def.flash = 1; def.lastHit = { zone, dmg }; def.zd[zone] = (def.zd[zone] || 0) + dmg; def.zf[zone] = 1;
+    const armored = coef < 0.32;
+    this.hitFx(zp, armored ? 'metal' : 'flesh', dir, dmg / 25);
+    this.sfx(armored ? 'plate' : 'flesh', clamp(dmg / 25, 0.5, 1.3));
+    this.cam.shake = Math.max(this.cam.shake, clamp(dmg / 70, 0.1, 0.5)); if (dmg >= 14) this.hitstop = 0.07;
+    this.ui.popup('-' + dmg + (armored ? ' (броня)' : ''), def === this.player ? 'self' : V.add(zp, [0, 0.35, 0]), def === this.player ? 'bad' : 'dmg');
+    if (def === this.player) this.ui.hurt(clamp(dmg / 40, 0.2, 1));
+    if (!def.lord) { if (zone === 'arm' && dmg >= 5) def.wound.arm = 7; if (zone === 'leg' && dmg >= 5) def.wound.leg = 7; }
+    def.push(dir, clamp(dmg / 60, 0.1, 0.5));
+    if (def.hp <= 0) { def.die(); def.push(dir, 0.6); this.hitFx(zp, 'flesh', dir, 2); this.onDeath(def); return; }
+    if (dmg >= 24) def.stagger(0.7); else if (dmg >= 12) def.stagger(0.42); else if (def.state === 'windup' || def.state === 'strike') def.stagger(0.28);
+  }
+  onDeath(f) {
+    if (this.mode !== 'duel') return;
+    const R = this.round; R.state = 'end'; R.t = 3.4; const pw = f !== this.player;
+    R.wins[pw ? 0 : 1]++; this.sfx(pw ? 'win' : 'lose');
+    this.ui.banner(pw ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ', pw ? 'Враг повержен' : 'Вы пали', pw ? 'win' : 'lose');
+  }
+
+  // ===== обновление =====
+  update(rdt) {
+    if (this.paused || !this.player) return;
+    let dt = Math.min(rdt, 0.05);
+    if (this.hitstop > 0) { this.hitstop -= rdt; dt *= 0.08; }
+    this.time += dt; this.world.update(dt);
+    const p = this.player, e = this.foe, R = this.round;
+    if (R.state === 'ready') { R.t -= dt; p.in.atk = p.in.grd = false; if (R.t <= 0) { R.state = 'fight'; this.ui.banner('БОЙ!', '', 'fight'); this.sfx('whoosh', 1.2); } }
+    else if (R.state === 'end') { R.t -= dt; if (R.t <= 0) { if (R.wins[0] >= 2 || R.wins[1] >= 2) { this.paused = true; this.ui.matchOver(R.wins[0] >= 2, R.wins); return; } this.newRound(); } }
+    const fighting = R.state === 'fight' || R.state === 'train' || R.state === 'end';
+    if (R.state === 'ready') { p.in.mx = p.in.mz = 0; }
+    if (this.ai) { if (R.state === 'fight') this.ai.update(dt, p); else this.ai.idle(); }
+    if (this.infStam && this.mode === 'train') p.stam = 100;
+    p.update(dt);
+    if (e.isDummy) e.update(dt, p); else e.update(dt);
+    // дистанция, арена
+    if (!e.isDummy) {
+      const dx = e.pos[0] - p.pos[0], dz = e.pos[2] - p.pos[2], d = Math.hypot(dx, dz), min = 0.8;
+      if (d < min && d > 0.001) { const k = (min - d) / 2 / d; p.pos[0] -= dx * k; p.pos[2] -= dz * k; e.pos[0] += dx * k; e.pos[2] += dz * k; }
+    } else {
+      const dx = e.pos[0] - p.pos[0], dz = e.pos[2] - p.pos[2], d = Math.hypot(dx, dz), min = 0.85;
+      if (d < min) { p.pos[0] -= dx / d * (min - d); p.pos[2] -= dz / d * (min - d); }
+    }
+    for (const f of [p, e]) { if (f.isDummy) continue; const r = Math.hypot(f.pos[0], f.pos[2]); if (r > ARENA_R) { f.pos[0] *= ARENA_R / r; f.pos[2] *= ARENA_R / r; } }
+    // след клинка
+    for (const f of [p, e]) if (!f.isDummy && f.state === 'strike' && f.rg) { const u = f.st / f.attack.dur; if (u > 0.25 && u < 0.9) this.particles.push({ pos: V.lerp(f.rg.swG, f.rg.swTip, rnd(0.6, 1)), vel: [0, 0, 0], col: [0.8, 0.85, 1], size: 2.2, life: 0.13, max: 0.13, g: 0 }); }
+    if (e.lord && e.alive() && Math.random() < dt * 30) this.particles.push({ pos: [e.pos[0] + rnd(-0.35, 0.35), rnd(0.2, 1.8), e.pos[2] + rnd(-0.35, 0.35)], vel: [rnd(-0.1, 0.1), rnd(0.5, 1.2), rnd(-0.1, 0.1)], col: [0.9, 0.1, 0.12], size: 1.6, life: 0.9, max: 0.9, g: -0.5 });
+    this.updateParticles(dt); this.updateCamera(dt);
+  }
+  snapCamera() { const p = this.player, e = this.foe; this.cam.yaw = Math.atan2(e.pos[0] - p.pos[0], e.pos[2] - p.pos[2]); this.cam.pitch = 0; this.updateCamera(1); }
+  // камера от первого лица: глаза бойца, захват цели, покачивание при ходьбе, наклон при ударах
+  updateCamera(dt) {
+    const p = this.player, e = this.foe, c = this.cam;
+    const dx = e.pos[0] - p.pos[0], dz = e.pos[2] - p.pos[2], dist = Math.hypot(dx, dz);
+    c.yaw += angDiff(c.yaw, Math.atan2(dx, dz)) * (1 - Math.exp(-9 * dt));
+    const spd = Math.hypot(p.vel[0], p.vel[1]), ba = Math.min(1, spd / 3.5);
+    const bobY = Math.abs(Math.sin(p.walk)) * 0.04 * ba, bobX = Math.sin(p.walk) * 0.025 * ba;
+    let eye = p.lw(p.upper([bobX, 0.72 + bobY, 0.0]));
+    const ty = e.isDummy ? 1.35 : (e.state === 'dead' ? 0.5 : 1.45);
+    let pt = clamp(Math.atan2(ty - eye[1], Math.max(0.6, dist)), -0.7, 0.45);
+    let nod = 0, roll = clamp(V.dot([p.vel[0], 0, p.vel[1]], p.right) * 0.012, -0.05, 0.05), fov = 70 * Math.PI / 180;
+    if (p.state === 'strike' && p.attack) { const u = clamp(p.st / p.attack.dur, 0, 1), b = Math.sin(u * Math.PI); nod = -0.05 * b; roll += 0.05 * b * (p.attack.thrust ? 0 : octVec(p.attack.oct)[0]); fov += 0.04 * b; }
+    if (p.state === 'stagger') nod = 0.1 * Math.sin(clamp(p.st / Math.max(0.1, p.staggerT), 0, 1) * Math.PI);
+    if (p.state === 'dodge') nod = -0.06;
+    if (p.fall) nod += p.fall * 0.5;
+    c.pitch += (pt + nod - c.pitch) * (1 - Math.exp(-9 * dt));
+    c.shake = Math.max(0, c.shake - dt * 1.6);
+    if (c.shake > 0.002) { eye = V.add(eye, [rnd(-1, 1) * c.shake * 0.07, rnd(-1, 1) * c.shake * 0.07, rnd(-1, 1) * c.shake * 0.07]); roll += rnd(-1, 1) * c.shake * 0.03; }
+    const cp = Math.cos(c.pitch), dir = [Math.sin(c.yaw) * cp, Math.sin(c.pitch), Math.cos(c.yaw) * cp], rt = [-Math.cos(c.yaw), 0, Math.sin(c.yaw)];
+    c.pos = eye; c.look = V.add(eye, V.mul(dir, 5)); c.up = V.norm(V.add([0, 1, 0], V.mul(rt, roll))); c.fov = fov;
+    if (this.debugCam) { c.pos = this.debugCam.pos; c.look = this.debugCam.look; c.up = [0, 1, 0]; }
+  }
+  project(w) {
+    const m = this.r.vp, x = m[0] * w[0] + m[4] * w[1] + m[8] * w[2] + m[12], y = m[1] * w[0] + m[5] * w[1] + m[9] * w[2] + m[13], wv = m[3] * w[0] + m[7] * w[1] + m[11] * w[2] + m[15];
+    if (wv < 0.1) return null; return [(x / wv * 0.5 + 0.5), (1 - (y / wv * 0.5 + 0.5))];
+  }
+  render() {
+    if (!this.player) return;
+    const r = this.r, c = this.cam;
+    r.setLights(this.world.lights(this.flash, this.player.pos, this.foe.pos)); r.begin(c.pos, c.look, c.fov, this.time, c.up, 0.05);
+    this.world.draw(r);
+    this.foe.render(r); if (this.debugCam) this.player.render(r); else this.player.renderFP(r);
+    r.drawParticles(this.world.amb.length ? this.particles.concat(this.world.amb) : this.particles);
+  }
+}
+if (typeof module !== 'undefined') module.exports = { Game };
