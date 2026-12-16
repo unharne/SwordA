@@ -118,6 +118,58 @@ const Rig = {
     R.swTip = this.lw(g.tip); R.swG = this.lw(g.G); R.swPom = this.lw(g.pom); R.swA = this.dirWorld(g.a);
     this.rg = R;
   },
+  // ---- Тёмный лорд (по референсу): череп с открытым мозгом, веер шипов воротника, шары-наплечники, плащ с жилами ----
+  spike(r, a, b, w, col, mat = 3) {
+    const d = V.sub(b, a), len = V.len(d); if (len < 1e-4) return;
+    const fr = frameZ(d, [0, 1, 0]); r.draw('cone4', M4.basis(V.mul(V.add(a, b), 0.5), fr.x, fr.z, fr.y, w, len, w), col, mat, 0);
+  },
+  lordHead(r, R, hf, torsoF, up) {
+    const BONE = [0.74, 0.7, 0.62], BRAIN = [0.56, 0.5, 0.5], IRON = [0.06, 0.06, 0.08], H = R.head;
+    // череп
+    r.box(H, hf, 0.19, 0.22, 0.21, BONE);
+    r.box(V.madd(V.add(H, [0, -0.11, 0]), hf.z, 0.03), hf, 0.15, 0.07, 0.17, [0.64, 0.6, 0.53]);          // челюсть
+    for (let k = -3; k <= 3; k++) r.box(V.madd(V.add(V.madd(H, hf.x, k * 0.019), [0, -0.085, 0]), hf.z, 0.125), hf, 0.012, 0.03, 0.01, [0.9, 0.87, 0.78]);   // зубы
+    for (const sx of [-1, 1]) r.box(V.madd(V.add(V.madd(H, hf.x, 0.05 * sx), [0, 0.02, 0]), hf.z, 0.11), hf, 0.055, 0.02, 0.02, [0.12, 0.1, 0.1]);          // закрытые глаза
+    r.box(V.madd(V.add(H, [0, -0.03, 0]), hf.z, 0.115), hf, 0.025, 0.04, 0.02, [0.15, 0.12, 0.12]);                                                  // провал носа
+    // мозг
+    for (const sx of [-1, 1]) {
+      r.draw('sph', M4.basis(V.add(V.madd(H, hf.x, 0.055 * sx), [0, 0.2, -0.01]), hf.x, hf.y, hf.z, 0.115, 0.1, 0.13), BRAIN, 0, 0);
+      r.draw('sph', M4.basis(V.add(V.madd(H, hf.x, 0.075 * sx), [0, 0.24, -0.03]), hf.x, hf.y, hf.z, 0.07, 0.05, 0.09), [0.66, 0.6, 0.6], 0, 0);
+    }
+    r.box(V.add(H, [0, 0.3, -0.01]), hf, 0.006, 0.012, 0.2, [0.12, 0.09, 0.1]);
+    // веер шипов высокого воротника
+    const nb = V.add(R.chest, [0, 0.2, 0]);
+    for (let i = -3; i <= 3; i++) {
+      const a = i * 0.33, L = 0.62 - Math.abs(i) * 0.05, h = 0.46 + (3 - Math.abs(i)) * 0.07;
+      const tip = V.add(V.madd(V.madd(nb, hf.x, Math.sin(a) * L), torsoF.z, -0.12 - Math.abs(i) * 0.03), [0, h * 0.8 + 0.05, 0]);
+      const root = V.madd(nb, hf.x, Math.sin(a) * 0.09);
+      this.spike(r, V.add(root, [0, 0.0, -0.05]), tip, 0.045, IRON);
+    }
+    r.box(V.add(V.madd(nb, torsoF.z, -0.06), [0, 0.06, 0]), torsoF, 0.2, 0.14, 0.14, IRON, 3);   // стойка воротника
+  },
+  lordCloak(r, R, torsoF, capeTop, fw, rt, up, tint) {
+    const IRON = [0.05, 0.05, 0.07], CLOAK = [0.035, 0.03, 0.045], sway = Math.sin(this.time * 1.4) * 0.04;
+    const sp = Math.hypot(this.vel[0], this.vel[1]);
+    // тяжёлый плащ до земли
+    const end = V.add(V.madd(capeTop, fw, -0.18 - 0.05 * sp + sway), [0, -1.5 + this.fall * 0.8, 0]);
+    r.limb(capeTop, end, 0.72, 0.045, tint(CLOAK), rt);
+    r.limb(V.madd(capeTop, torsoF.z, 0.02), V.madd(end, torsoF.z, 0.1), 0.6, 0.02, [0.02, 0.02, 0.03], rt);
+    // шары-наплечники
+    for (const s of [R.shR, R.shL]) {
+      r.draw('sph', M4.basis(V.add(s, [0, 0.07, 0]), torsoF.x, torsoF.y, torsoF.z, 0.2, 0.17, 0.2), [0.07, 0.07, 0.1], 3, 0);
+      const side = s === R.shR ? 1 : -1;
+      this.spike(r, V.add(s, [0, 0.14, 0]), V.add(V.madd(s, torsoF.x, 0.34 * side), [0, 0.04, 0]), 0.05, IRON);
+    }
+    // рёберные жилы-хлысты, свисающие с плеч и груди, с остриями
+    for (let i = 0; i < 6; i++) {
+      const k = i - 2.5, top = V.add(V.madd(R.chest, torsoF.x, k * 0.15), [0, 0.12, 0]);
+      const bot = V.add(V.madd(V.madd(top, torsoF.x, k * 0.05), torsoF.z, 0.09 + 0.02 * Math.abs(k)), [0, -1.28 + this.fall * 0.7 + Math.sin(this.time * 1.9 + i) * 0.03, 0]);
+      r.limb(top, bot, 0.022, 0.018, [0.1, 0.1, 0.13], rt, 3);
+      this.spike(r, V.add(bot, [0, 0.12, 0]), V.add(bot, [0, -0.1, 0]), 0.032, [0.45, 0.45, 0.5], 3);
+    }
+    // рёбра на груди
+    for (let k = 0; k < 4; k++) r.box(V.add(V.madd(R.chest, torsoF.z, 0.14), [0, 0.12 - k * 0.075, 0]), torsoF, 0.34 - k * 0.04, 0.02, 0.03, [0.2, 0.2, 0.24], 3);
+  },
   render(r) {
     const R = this.rg; if (!R) return;
     if (this.lord) { // Тёмный лорд: вороненая сталь — затемняем весь металл
@@ -153,14 +205,16 @@ const Rig = {
     r.box(V.add(R.belly, [0, -0.1, 0]), torsoF, 0.39, 0.06, 0.26, [0.1, 0.07, 0.05]);
     // табард и плащ
     const tabF = V.add(R.belly, V.mul(torsoF.z, 0.14)), tabB = V.add(R.belly, V.mul(torsoF.z, -0.15));
-    r.limb(V.add(tabF, [0, 0.35, 0]), V.add(tabF, [0, -0.42, 0.0]), 0.3, 0.025, tint(col), [1, 0, 0]);
+    if (A === 0) r.limb(V.add(tabF, [0, 0.2, 0]), V.add(tabF, [0, -0.42, 0.0]), 0.3, 0.025, tint(dark), [1, 0, 0]);   // накидка только у небронированных, тёмная
     const capeTop = V.madd(V.add(R.chest, [0, 0.18, 0]), torsoF.z, -0.17);
     const sp = Math.hypot(this.vel[0], this.vel[1]);
     const capeEnd = V.add(V.madd(capeTop, fw, -0.12 - 0.04 * sp + Math.sin(this.time * 1.7) * 0.03), [0, -0.95 + this.fall * 0.7, 0]);
-    r.limb(capeTop, capeEnd, 0.5, 0.03, dark, rt);
+    if (!this.lord) r.limb(capeTop, capeEnd, 0.5, 0.03, dark, rt);
+    else this.lordCloak(r, R, torsoF, capeTop, fw, rt, up, tint);
     // голова
     const hf = frameZ(V.madd(fw, torsoF.z, 0.5), up), skin = this.skin;
-    if (A === 0) {
+    if (this.lord) this.lordHead(r, R, hf, torsoF, up);
+    else if (A === 0) {
       r.box(R.head, hf, 0.21, 0.25, 0.23, tint(skin));
       r.box(V.add(R.head, [0, 0.1, -0.02]), hf, 0.23, 0.1, 0.25, [0.12, 0.08, 0.06]);
       r.box(V.madd(V.add(R.head, [0, 0.03, 0]), hf.z, 0.118), hf, 0.15, 0.025, 0.01, [0.05, 0.03, 0.03]);
@@ -176,14 +230,6 @@ const Rig = {
       r.box(V.madd(V.add(R.head, [0, 0.03, 0]), hf.z, 0.14), hf, 0.2, 0.04, 0.03, [0.02, 0.02, 0.03]);
       r.box(V.madd(V.add(R.head, [0, -0.05, 0]), hf.z, 0.15), hf, 0.14, 0.1, 0.05, [0.42, 0.45, 0.52], 3);
     }
-    if (this.lord) {   // рога, горящие глаза, шипы
-      for (const sx of [-1, 1]) {
-        const b = V.add(V.madd(R.head, hf.x, 0.13 * sx), [0, 0.12, 0]), m = V.add(V.madd(b, hf.x, 0.12 * sx), [0, 0.2, 0]), t = V.add(V.madd(m, hf.x, 0.06 * sx), [0, 0.22, 0]);
-        r.limb(b, m, 0.07, 0.07, [0.5, 0.5, 0.55], up, 3); r.limb(m, t, 0.04, 0.04, [0.5, 0.5, 0.55], up, 3);
-      }
-      r.box(V.madd(V.add(R.head, [0, 0.035, 0]), hf.z, 0.145), hf, 0.2, 0.03, 0.03, [1, 0.12, 0.08], 0, 1);
-      for (const s of [R.shR, R.shL]) r.limb(V.add(s, [0, 0.04, 0]), V.add(s, [0, 0.32, 0]), 0.06, 0.06, [0.5, 0.5, 0.55], up, 3);
-    }
     // руки
     const sleeve = A === 0 ? col : (A === 1 ? [0.38, 0.3, 0.2] : col);
     for (const s of [0, 1]) {
@@ -195,9 +241,13 @@ const Rig = {
     // меч
     const g = R.sg, sg = this.swordGeom(this.ph, this.pd, this.grip), wA = this.dirWorld(sg.a);
     const wf = frameZ(wA, V.madd(up, rt, 0.2));
-    r.limb(R.swG, R.swTip, 0.07, 0.02, [0.8, 0.83, 0.9], rt, 3);
-    if (this.lord) { const a0 = V.madd(R.swG, wA, 0.15), dd = V.sub(R.swTip, a0), fr = frameZ(dd, rt); r.draw('cube', M4.basis(V.mul(V.add(a0, R.swTip), 0.5), fr.x, fr.y, fr.z, 0.012, 0.03, V.len(dd)), [1, 0.1, 0.08], 0, 1); }   // раскалённый клинок
-    r.draw('cube', M4.basis(V.madd(R.swG, wA, 0.45), wf.x, wf.y, wf.z, 0.016, 0.026, 0.9), [0.55, 0.58, 0.65], 3, 0.25);
+    if (this.lord) {   // чёрный клинок с бледной кромкой
+      r.draw('cube', M4.basis(V.madd(R.swG, wA, 0.45), wf.x, wf.y, wf.z, 0.02, 0.03, 0.9), [0.05, 0.05, 0.07], 3, 0);
+      r.draw('cube', M4.basis(V.madd(R.swG, wA, 0.47), wf.x, wf.y, wf.z, 0.006, 0.034, 0.86), [0.62, 0.6, 0.66], 0, 0.35);
+    } else {
+      r.limb(R.swG, R.swTip, 0.07, 0.02, [0.8, 0.83, 0.9], rt, 3);
+      r.draw('cube', M4.basis(V.madd(R.swG, wA, 0.45), wf.x, wf.y, wf.z, 0.016, 0.026, 0.9), [0.55, 0.58, 0.65], 3, 0.25);
+    }
     r.box(R.swG, wf, 0.36, 0.045, 0.045, [0.55, 0.45, 0.2], 3);
     r.limb(R.swG, R.swPom, 0.04, 0.04, LEATH, up); r.box(R.swPom, wf, 0.075, 0.075, 0.075, [0.55, 0.45, 0.2], 3);
   },

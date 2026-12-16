@@ -15,7 +15,7 @@ class Fighter {
     this.hp = this.maxHp; this.stam = 100; this.stance = 1; this.grip = 0; this.zd = { head: 0, torso: 0, arm: 0, leg: 0 }; this.zf = {};
     this.state = 'idle'; this.st = 0; this.time = Math.random() * 10;
     this.in = newInput(); this.vel = [0, 0]; this.kb = [0, 0]; this.walk = 0;
-    this.wt = 0; this.atk = { thrust: true, oct: 6 }; this.attack = null; this.queued = false; this.atkLock = false;
+    this.wt = 0; this.atk = { thrust: true, oct: 6 }; this.attack = null; this.queued = false; this.atkLock = false; this.thrustCd = 0;
     this.gOct = 2; this.gChange = 1; this.gTime = 0; this.exhaust = false; this.regenDelay = 0;
     this.wound = { arm: 0, leg: 0 }; this.riposte = 0; this.staggerT = 0; this.flash = 0; this.fall = 0;
     this.dodgeDir = [0, 0]; this.invuln = 0; this.recDur = 0.3; this.kickHit = false; this.strikeMoved = 0; this.lean = 0;
@@ -64,6 +64,8 @@ class Fighter {
   }
   startStrike() {
     const a = this.atk, g = this.grp, s = this.stc, thrust = a.thrust;
+    if (thrust && this.thrustCd > 0) { this.atkLock = true; this.enter('idle'); return; }   // укол ещё не готов — замах отменяется без затрат
+    if (thrust) this.thrustCd = this.game && this.game.player === this ? 2.8 : 1.4;
     const over = this.wt - this.windMin();
     const power = clamp(0.74 + 0.48 * clamp(over / 0.5, 0, 1), 0.74, 1.22);
     const kind = thrust ? g.thrustKind : g.cutKind;
@@ -95,7 +97,7 @@ class Fighter {
 
   update(dt) {
     const g = this.game, foe = this.foe, I = this.in;
-    this.st += dt; this.time += dt;
+    this.st += dt; this.time += dt; this.thrustCd = Math.max(0, this.thrustCd - dt);
     for (const k of ['arm', 'leg']) this.wound[k] = Math.max(0, this.wound[k] - dt);
     this.riposte = Math.max(0, this.riposte - dt); this.flash = Math.max(0, this.flash - dt * 3);
     this.invuln = Math.max(0, this.invuln - dt); this.gChange += dt;

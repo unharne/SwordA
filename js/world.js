@@ -124,7 +124,8 @@ class World {
   }
   draw(r) {
     r.drawSky();
-    for (const it of this.items) r.draw(it.mesh, it.model, it.color, it.mat, it.emis);
+    if (!this.baked || this.bakedFor !== r) { this.baked = r.bake(this.items); this.bakedFor = r; }
+    r.drawBaked(this.baked);
     const t = this.t;
     for (const f of this.flames) {
       const k = (0.85 + 0.25 * Math.sin(t * 14 + f.ph * 2.3) + 0.12 * Math.sin(t * 31 + f.ph)) * f.big;
@@ -133,7 +134,7 @@ class World {
     }
     for (const d of this.decals) {
       const c = Math.cos(d.r), s = Math.sin(d.r);
-      r.draw('cyl6', M4.basis([d.x, 0.022, d.z], [c, 0, -s], [0, 1, 0], [s, 0, c], d.s, 0.01, d.s * 0.8), d.c, 0, 0);
+      r.draw('cyl6', M4.basis([d.x, 0.07, d.z], [c, 0, -s], [0, 1, 0], [s, 0, c], d.s, 0.03, d.s * 0.8), d.c, 0, 0);
     }
   }
 }

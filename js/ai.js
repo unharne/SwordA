@@ -4,14 +4,14 @@ class AI {
   constructor(f, diff) {
     this.f = f; this.d = diff; this.cheat = !!diff.cheat; this.strafe = Math.random() < 0.5 ? 1 : -1; this.strafeT = rnd(1, 2.5); this.cool = rnd(0.9, 1.6);
     this.th = null; this.react = 0; this.guardUntil = 0; this.guardOct = 2; this.guardWait = 0; this.plan = null; this.swapT = rnd(1, 3); this.now = 0;
-    this.kickCool = 2; this.dodgeCool = 0; this.wantGuard = false; this.pending = false;
+    this.kickCool = 2; this.dodgeCool = 0; this.spam = 0; this.evade = false; this.wantGuard = false; this.pending = false;
   }
   idle() { const I = this.f.in; I.mx = I.mz = 0; I.atk = I.grd = false; }
   guardFor(th) {
     const d = this.d; let oct;
     if (th.thrust) oct = th.zone === 'head' ? 2 : th.zone === 'leg' ? 6 : (Math.random() < 0.5 ? 0 : 4);
     else { const t = octVec(th.oct); oct = octOf(t[0], -t[1]); }
-    if (Math.random() > d.acc) oct = (oct + pick([-2, -1, 1, 2]) + 8) % 8;
+    if (this.spam < 2 && Math.random() > d.acc) oct = (oct + pick([-2, -1, 1, 2]) + 8) % 8;
     return oct;
   }
   // «Нечестность» лорда: видит текущую защиту игрока и выбирает направление, которое она не прикрывает
@@ -25,18 +25,18 @@ class AI {
   }
   chooseAttack(p) {
     const f = this.f, st = f.stc, w = [];
-    if (this.cheat && (p.state === 'guard' || p.in.grd)) { const b = this.bestVs(p); if (b) return b; }
+    if ((p.state === 'guard' || p.in.grd) && (this.cheat || Math.random() < this.d.acc - 0.3)) { const b = this.bestVs(p); if (b) return b; }   // видит, куда направлена ваша защита
     for (let o = 0; o < 8; o++) w.push([o, 1 / st.cutReady[o]]);
     w.push(['t', (1.1 / st.thrustReady) * (f.grip === 1 ? 2.8 : 1)]);
     if (f.grip === 1) for (let i = 0; i < 8; i++) w[i][1] *= 0.15;
     let tot = w.reduce((a, b) => a + b[1], 0), r = Math.random() * tot, c = w[0][0];
     for (const [k, v] of w) { r -= v; if (r <= 0) { c = k; break; } }
-    const hold = rnd(0, 0.28) * (this.d.aggr > 0.8 ? 0.5 : 1);
+    const d = this.d, hold = rnd(0, 0.28) * (d.aggr > 0.8 ? 0.5 : 1);
     if (c === 't') {
       const a = p.armor === 2 ? (Math.random() < 0.7 ? 0.5 : 0) : (Math.random() < 0.3 ? 0.5 : (Math.random() < 0.15 ? -0.5 : 0));
-      return { thrust: true, aim: [0, a], hold, feint: Math.random() < 0.12 };
+      return { thrust: true, aim: [0, a], hold, feint: Math.random() < 0.06 + d.aggr * 0.12 };
     }
-    const v = octVec(c); return { thrust: false, aim: [v[0] * 0.95, v[1] * 0.95], oct: c, hold, feint: Math.random() < 0.15 };
+    const v = octVec(c); return { thrust: false, aim: [v[0] * 0.95, v[1] * 0.95], oct: c, hold, feint: Math.random() < 0.1 + d.aggr * 0.15 };
   }
   update(dt, p) {
     const f = this.f, I = f.in, d = this.d; this.now += dt;
@@ -44,8 +44,13 @@ class AI {
     const dist = V.dist(f.pos, p.pos), rch = f.reach();
     const th = p.threat();
     // восприятие угрозы с задержкой реакции
-    if (th && !this.th) { this.react = d.react * rnd(0.85, 1.3); this.pending = true; }
-    if (!th) { this.pending = false; }
+    this.spam = Math.max(0, this.spam - dt * 0.35);
+    if (th && !this.th) {
+      this.react = d.react * rnd(0.85, 1.3); this.pending = true;
+      if (th.thrust) this.spam += 1;                                                  // запоминает, что вы тычете
+      this.evade = Math.random() < d.acc * 0.4 + (th.thrust ? this.spam * 0.2 : 0);   // отступает, чтобы удар ушёл в пустоту
+    }
+    if (!th) { this.pending = false; this.evade = false; }
     this.th = th;
     if (this.pending) {
       this.react -= dt;
@@ -84,9 +89,10 @@ class AI {
 
     // атака
     if (!guardNow) {
-      if (!this.plan && (f.state === 'idle' || f.state === 'guard') && this.cool <= 0 && f.stam > 32 && !f.exhaust) {
-        const rangeOK = dist <= rch + BODY_R + 0.3 + (this.d.aggr * 0.3);
-        if (rangeOK && Math.random() < 0.06 + d.aggr * 0.08) {
+      const punish = ((p.state === 'recover' || p.state === 'stagger') && Math.random() < d.aggr * 0.9) || (f.riposte > 0 && Math.random() < 0.8);   // наказывает за промах и восстановление
+      if (!this.plan && (f.state === 'idle' || f.state === 'guard') && (this.cool <= 0 || punish) && f.stam > (punish ? 18 : 32) && !f.exhaust) {
+        const rangeOK = dist <= rch + BODY_R + 0.3 + (this.d.aggr * 0.3) + (punish ? 0.4 : 0);
+        if (rangeOK && Math.random() < (punish ? 0.35 : 0.06 + d.aggr * 0.08)) {
           this.plan = this.chooseAttack(p); this.plan.t = 0;
         }
       }
@@ -98,7 +104,7 @@ class AI {
           if (this.cheat && pl.retarget && f.wt < f.windMin() * 0.9 && p.state === 'guard' && Math.random() < 0.15) { const b = this.bestVs(p); if (b) pl.aim = b.aim; }
           if (pl.feint && f.wt > f.windMin() * 0.7 && p.state === 'guard') { I.grd = true; I.gaim = [rnd(-1, 1), rnd(-1, 1)]; pl.feint = false; this.plan = null; this.cool = rnd(0.2, 0.5); }
           else if (f.wt >= f.windMin() + pl.hold) { I.atk = false; }
-        } else { this.plan = null; I.atk = false; this.cool = rnd(0.5, 1.3) * (1.5 - d.aggr); }
+        } else { this.plan = null; I.atk = false; const hit = f.attack && f.attack.impacted && !f.attack.whiff; this.cool = rnd(0.5, 1.3) * (1.5 - d.aggr) * (hit ? 0.35 : 1); }   // после попадания — серия
         if (pl.t > 2.5) { this.plan = null; I.atk = false; }
       }
     }
@@ -112,6 +118,7 @@ class AI {
     else if (dist > ideal) { mz = 0.5; mx = this.strafe * 0.6; }
     else if (dist < 1.25) { mz = -0.8; mx = this.strafe * 0.4; }
     else { mz = Math.sin(this.now * 0.9) * 0.3; mx = this.strafe * 0.7; }
+    if (this.evade && th && !this.plan && f.state === 'idle') { mz = -1; mx = this.strafe * 0.5; }
     if (this.plan) { mx *= 0.3; mz = Math.max(mz, 0) * 0.6; }
     const r = Math.hypot(f.pos[0], f.pos[2]);
     if (r > ARENA_R - 1.3) { const tc = V.norm([-f.pos[0], 0, -f.pos[2]]); mx = V.dot(tc, f.right) * 0.9; mz = V.dot(tc, f.fwd) * 0.9; }

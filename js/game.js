@@ -16,11 +16,13 @@ class Game {
     this.player = new Fighter({ name: 'Вы', isPlayer: true, pos: [0, 0, -2.0], yaw: 0, armor: this.opts.pArmor, color: [0.14, 0.22, 0.5], skin: [0.75, 0.58, 0.47] });
     this.player.game = this;
     if (mode === 'duel') {
-      this.foe = new Fighter(this.opts.diff === 3
+      const st = this.opts.stage, D = this.foeAI = st ? st.ai : DIFFS[this.opts.diff], lord = st ? !!st.lord : this.opts.diff === 3;
+      this.foe = new Fighter(lord
         ? { name: 'Тёмный лорд', pos: [0, 0, 1.9], yaw: Math.PI, armor: 2, color: [0.07, 0.04, 0.09], skin: [0.5, 0.4, 0.4], maxHp: 150, lord: true }
-        : { name: 'Чёрный рыцарь', pos: [0, 0, 1.9], yaw: Math.PI, armor: this.opts.eArmor, color: [0.5, 0.06, 0.08], skin: [0.62, 0.48, 0.4] });
+        : { name: st ? st.name : 'Чёрный рыцарь', pos: [0, 0, 1.9], yaw: Math.PI, armor: st ? st.armor : this.opts.eArmor, color: [0.5, 0.06, 0.08], skin: [0.62, 0.48, 0.4], maxHp: st ? st.hp : D.hp });
+      if (!lord) this.foe.dmgMul = st ? st.dmg : (D.dmg || 1);
       this.foe.game = this; this.foe.foe = this.player; this.player.foe = this.foe;
-      this.ai = new AI(this.foe, DIFFS[this.opts.diff]); this.round = { state: 'ready', t: 2.6, wins: [0, 0], n: 1 };
+      this.ai = new AI(this.foe, D); this.round = { state: 'ready', t: 2.6, wins: [0, 0], n: 1 };
       this.ui.banner('РАУНД 1', 'К бою!');
     } else {
       this.foe = new Dummy([0, 0, 0.3]); this.foe.armor = 0; this.player.foe = this.foe; this.ai = null;
@@ -33,7 +35,7 @@ class Game {
     this.world.clearBlood(); this.particles.length = 0;
     const p = this.player, e = this.foe;
     p.reset(); e.reset(); p.pos = [0, 0, -2.0]; p.yaw = 0; e.pos = [0, 0, 1.9]; e.yaw = Math.PI;
-    this.ai = new AI(e, DIFFS[this.opts.diff]); this.round.state = 'ready'; this.round.t = 2.2; this.round.n++;
+    this.ai = new AI(e, this.foeAI); this.round.state = 'ready'; this.round.t = 2.2; this.round.n++;
     this.ui.banner('РАУНД ' + this.round.n, 'К бою!'); this.sfx('bell');
   }
   resetTraining() { if (this.mode === 'train') { this.foe.reset(); this.player.hp = 100; this.player.stam = 100; this.ui.clearLog(); } }
@@ -138,6 +140,7 @@ class Game {
     this.applyHit(att, def, A, zp, dir, 1);
   }
   applyHit(att, def, A, zp, dir, mul) {
+    if (def.state === 'dead') return;
     const zone = A.zone, Z = ZONES[zone]; let coef = damageCoef(def.armor, A.kind, zone);
     if (att.lord) coef = Math.max(coef, 0.4);   // клинок лорда пробивает броню
     let counter = (def.state === 'windup' || def.state === 'strike') ? 1.15 : 1;
@@ -157,7 +160,7 @@ class Game {
   }
   onDeath(f) {
     if (this.mode !== 'duel') return;
-    const R = this.round; R.state = 'end'; R.t = 3.4; const pw = f !== this.player;
+    const R = this.round; if (R.state === 'end') return; R.state = 'end'; R.t = 3.4; const pw = f !== this.player;
     R.wins[pw ? 0 : 1]++; this.sfx(pw ? 'win' : 'lose');
     this.ui.banner(pw ? 'ПОБЕДА' : 'ПОРАЖЕНИЕ', pw ? 'Враг повержен' : 'Вы пали', pw ? 'win' : 'lose');
   }
@@ -188,7 +191,7 @@ class Game {
     for (const f of [p, e]) { if (f.isDummy) continue; const r = Math.hypot(f.pos[0], f.pos[2]); if (r > ARENA_R) { f.pos[0] *= ARENA_R / r; f.pos[2] *= ARENA_R / r; } }
     // след клинка
     for (const f of [p, e]) if (!f.isDummy && f.state === 'strike' && f.rg) { const u = f.st / f.attack.dur; if (u > 0.25 && u < 0.9) this.particles.push({ pos: V.lerp(f.rg.swG, f.rg.swTip, rnd(0.6, 1)), vel: [0, 0, 0], col: [0.8, 0.85, 1], size: 2.2, life: 0.13, max: 0.13, g: 0 }); }
-    if (e.lord && e.alive() && Math.random() < dt * 30) this.particles.push({ pos: [e.pos[0] + rnd(-0.35, 0.35), rnd(0.2, 1.8), e.pos[2] + rnd(-0.35, 0.35)], vel: [rnd(-0.1, 0.1), rnd(0.5, 1.2), rnd(-0.1, 0.1)], col: [0.9, 0.1, 0.12], size: 1.6, life: 0.9, max: 0.9, g: -0.5 });
+    if (e.lord && e.alive() && Math.random() < dt * 14) this.particles.push({ pos: [e.pos[0] + rnd(-0.35, 0.35), rnd(0.2, 1.8), e.pos[2] + rnd(-0.35, 0.35)], vel: [rnd(-0.1, 0.1), rnd(0.5, 1.2), rnd(-0.1, 0.1)], col: [0.55, 0.53, 0.6], size: 1.5, life: 1.1, max: 0.9, g: -0.5 });
     this.updateParticles(dt); this.updateCamera(dt);
   }
   snapCamera() { const p = this.player, e = this.foe; this.cam.yaw = Math.atan2(e.pos[0] - p.pos[0], e.pos[2] - p.pos[2]); this.cam.pitch = 0; this.updateCamera(1); }

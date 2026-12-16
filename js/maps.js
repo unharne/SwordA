@@ -119,6 +119,40 @@ World.prototype.buildMeadow = function () {
   for (let i = 0; i < 100; i++) { const p = ring(rr(3, 14), rr(0, TAU)), h = rr(0.3, 0.55); this.add('cone4', [p[0], h * 0.5, p[2]], rr(0, 3), 0.12, h, 0.12, [0.12, rr(0.28, 0.38), 0.14], 0); }
   // светлячки
   for (let i = 0; i < 40; i++) { const p = ring(rr(0, 13), rr(0, TAU)), y = rr(0.6, 3.2); this.addAmb({ kind: 'fly', pos: [p[0], y, p[2]], y0: y, col: [0.8, 1.0, 0.4], size: 2.2, ph: rr(0, 9), s: rr(0, 9), max: 1 }); }
+  // ---- детали поляны ----
+  const STONE = [0.2, 0.22, 0.28], MOSS = [0.1, 0.22, 0.13], WOOD = [0.2, 0.14, 0.1];
+  // остывший походный костёр латника
+  { const cx = kp[0] + Math.sin(tyaw) * 2.2 + Math.cos(tyaw) * 2.4, cz = kp[2] + Math.cos(tyaw) * 2.2 - Math.sin(tyaw) * 2.4;
+    for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; this.put('sph', [cx + Math.cos(a) * 0.7, 0.13, cz + Math.sin(a) * 0.7], rr(0, 6), 0, 0, 0.26, 0.2, 0.24, STONE, 0); }
+    this.put('cyl8', [cx, 0.05, cz], 0, 0, 0, 0.62, 0.03, 0.62, [0.05, 0.045, 0.05], 0); this.put('cyl8', [cx, 0.08, cz], 0, 0, 0, 0.22, 0.02, 0.22, [0.9, 0.25, 0.06], 0, 0, 0.8);
+    for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + 0.5; this.rod([cx + Math.cos(a) * 0.45, 0.1, cz + Math.sin(a) * 0.45], [cx + Math.cos(a) * 0.05, 0.22, cz + Math.sin(a) * 0.05], 0.08, 0.08, [0.09, 0.06, 0.05], 6); }
+    this.lightDefs.push({ pos: [cx, 0.5, cz], col: [0.9, 0.38, 0.12], rad: 5.5, ph: 5, ember: true });
+    for (let i = 0; i < 5; i++) this.addAmb({ kind: 'smoke', pos: [cx, 0.4 + i * 0.5, cz], src: [cx, 0.3, cz], age: i * 0.6, dur: 3.2, col: [0.14, 0.15, 0.2], size: 2, max: 1, life: 1 });
+    // котелок, седло и шлем рядом
+    this.put('cyl8', [cx + 1.3, 0.16, cz + 0.2], 0, 0, 0, 0.26, 0.16, 0.26, [0.07, 0.07, 0.09], 3);
+    this.put('sph', [kp[0] - Math.cos(tyaw) * 1.3, 0.22, kp[2] + Math.sin(tyaw) * 1.3], 0, 0, 0, 0.28, 0.24, 0.28, [0.22, 0.23, 0.3], 3);
+  }
+  // разрушенная арка у края леса
+  { const aa = 4.0, ap = ring(15.5, aa), G = this.group(ap, Math.atan2(-ap[0], -ap[2]));
+    G.box([-1.9, 2.0, 0], [0.9, 4.0, 0.9], STONE, 0); G.box([1.9, 1.3, 0], [0.9, 2.6, 0.9], STONE, 0); G.box([-1.2, 4.15, 0], [2.6, 0.7, 0.9], STONE, 0, 0, 0.12);
+    G.sph([-1.9, 3.6, 0.1], [0.55, 0.4, 0.5], MOSS, 0); G.sph([1.9, 2.6, 0], [0.6, 0.3, 0.5], MOSS, 0); G.box([0.4, 0.3, 1.0], [1.0, 0.6, 0.8], STONE, 0, 0.7); G.box([-0.6, 0.2, -1.3], [0.7, 0.4, 0.6], STONE, 0, 0.3); }
+  // могилы с воткнутыми мечами
+  for (const a of [2.2, 2.5, 2.8]) { const g = ring(rr(11, 12.4), a); this.put('sph', [g[0], 0.05, g[2]], rr(0, 6), 0, 0, 0.55, 0.28, 1.1, [0.09, 0.15, 0.1], 7);
+    const G = this.group(g, rr(0, 6)); G.box([0, 0.9, -0.5], [0.14, 1.8, 0.14], WOOD, 0); G.box([0, 1.3, -0.5], [0.8, 0.14, 0.14], WOOD, 0); }
+  { const g = ring(11.6, 2.5), G = this.group([g[0], 0, g[2]], 0.5); G.rod([0, 0, 0.1], [0, 1.0, 0.1], 0.05, 0.02, [0.55, 0.6, 0.7], 3); G.box([0, 1.0, 0.1], [0.34, 0.04, 0.05], [0.45, 0.38, 0.18], 3); }
+  // поваленные брёвна, пни
+  for (let i = 0; i < 4; i++) { const a = rr(0, TAU); if (Math.abs(angDiff(a, ta)) < 0.4) continue; const p = ring(rr(10.5, 14), a), l = rr(2.4, 4); this.rod([p[0], 0.28, p[2]], [p[0] + Math.cos(a + 1.2) * l, 0.3, p[2] + Math.sin(a + 1.2) * l], 0.55, 0.55, WOOD, 6); }
+  for (let i = 0; i < 6; i++) { const p = ring(rr(10, 15), rr(0, TAU)); this.put('cyl8', [p[0], 0.25, p[2]], 0, 0, 0, 0.42, 0.25, 0.42, WOOD, 6); this.put('cyl8', [p[0], 0.51, p[2]], 0, 0, 0, 0.36, 0.02, 0.36, [0.3, 0.22, 0.15], 6); }
+  // светящиеся грибы
+  for (let c = 0; c < 9; c++) { const p = ring(rr(8, 13.5), rr(0, TAU)); for (let k = 0; k < 4; k++) { const x = p[0] + rr(-0.35, 0.35), z = p[2] + rr(-0.35, 0.35), h = rr(0.1, 0.22); this.put('cyl6', [x, h / 2, z], 0, 0, 0, 0.025, h, 0.025, [0.5, 0.55, 0.6], 0); this.put('sph', [x, h, z], 0, 0, 0, 0.09, 0.05, 0.09, [0.35, 0.8, 1.0], 0, 0, 0.9); } }
+  // пруд, отражающий луну
+  { const pp = ring(17.5, 5.3); this.put('cyl16', [pp[0], 0.03, pp[2]], 0, 0, 0, 3.8, 0.03, 2.6, [0.07, 0.13, 0.26], 0, 0, 0.35);
+    for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, x = pp[0] + Math.cos(a) * 3.9, z = pp[2] + Math.sin(a) * 2.8; this.put('sph', [x, 0.18, z], rr(0, 6), 0, 0, rr(0.3, 0.6), rr(0.2, 0.35), rr(0.3, 0.5), STONE, 0); }
+    for (let i = 0; i < 12; i++) { const a = rr(0, TAU), x = pp[0] + Math.cos(a) * rr(3.5, 4.6), z = pp[2] + Math.sin(a) * rr(2.5, 3.4), h = rr(0.8, 1.5); this.rod([x, 0, z], [x + rr(-0.15, 0.15), h, z + rr(-0.15, 0.15)], 0.04, 0.04, [0.08, 0.2, 0.12], 0); } }
+  // жухлый частокол
+  for (let i = 0; i < 14; i++) { const a = 5.7 + i * 0.045, p = ring(18.5, a); if (i % 4 === 3) continue; this.rod([p[0], 0, p[2]], [p[0] + rr(-0.15, 0.15), rr(1.0, 1.7), p[2]], 0.09, 0.09, WOOD, 6); }
+  // высокая трава пучками
+  for (let c = 0; c < 26; c++) { const p = ring(rr(8, 15), rr(0, TAU)); for (let k = 0; k < 8; k++) { const h = rr(0.7, 1.3); this.add('cone4', [p[0] + rr(-0.45, 0.45), h * 0.5, p[2] + rr(-0.45, 0.45)], rr(0, 3), 0.1, h, 0.1, [0.1, rr(0.3, 0.4), 0.14], 0); } }
   this.lightDefs.push({ pos: [5, 3.4, -5], col: [0.2, 0.3, 0.62], rad: 16, ph: 1, ember: true }, { pos: [kp[0] - Math.sin(tyaw) * 2.5, 3.2, kp[2] - Math.cos(tyaw) * 2.5], col: [0.42, 0.55, 0.95], rad: 11, ph: 3, ember: true });   // лунный свет на спящем латнике
 };
 
@@ -213,7 +247,7 @@ World.prototype.buildWinter = function () {
     for (let k = 0; k < 4; k++) { const y = h * r(0.45, 0.95), q = [p[0] + r(-0.3, 0.3), y, p[2] + r(-0.3, 0.3)], t = [q[0] + r(-2, 2), y + r(0.4, 1.6), q[2] + r(-2, 2)]; this.rod(q, t, 0.14, 0.14, BARK, 6); this.rod(V.lerp(q, t, 0.3), V.add(V.lerp(q, t, 0.3), [0, 0.07, 0]), 0.2, 0.05, SNOWC, 0); }
   }
   // сугробы и камни под снегом
-  for (let i = 0; i < 34; i++) { const p = ring(r(6.8, 15), r(0, TAU)); this.put('sph', [p[0], 0, p[2]], r(0, 6), 0, 0, r(1.4, 4), r(0.4, 0.9), r(1, 2.5), SNOWC, 0); }
+  for (let i = 0; i < 34; i++) { const p = ring(r(10.6, 18), r(0, TAU)); this.put('sph', [p[0], 0, p[2]], r(0, 6), 0, 0, r(1.4, 4), r(0.4, 0.9), r(1, 2.5), SNOWC, 0); }
   for (let i = 0; i < 24; i++) { const p = ring(r(9.8, 13), r(0, TAU)), s = r(0.5, 1.6); this.put('sph', [p[0], s * 0.25, p[2]], r(0, 6), 0, 0, s * 1.2, s * 0.7, s, [0.3, 0.31, 0.36], 0); this.put('sph', [p[0], s * 0.5, p[2]], 0, 0, 0, s * 0.95, s * 0.22, s * 0.8, SNOWC, 0); }
   // павшие: синие и красные, часть в латах
   const bad = (x, z) => Math.hypot(x, z + 2) < 1.9 || Math.hypot(x, z - 1.9) < 1.9 || (Math.abs(x) < 1.0 && z > -3 && z < 3);

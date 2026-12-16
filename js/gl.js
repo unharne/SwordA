@@ -1,10 +1,11 @@
 'use strict';
 /* SwordA — рендерер WebGL2 в стиле PS1: низкое разрешение, дрожание вершин, дизеринг, туман */
 const VS = `#version 300 es
-in vec3 aPos; in vec3 aNor;
-uniform mat4 uVP; uniform mat4 uModel; uniform vec2 uRes;
-out vec3 vWorld; out vec3 vNor; out float vDepth;
+in vec3 aPos; in vec3 aNor; in vec3 aCol; in vec2 aME;
+uniform mat4 uVP; uniform mat4 uModel; uniform vec2 uRes; uniform int uBaked; uniform vec3 uColor; uniform int uMat; uniform float uEmis;
+out vec3 vWorld; out vec3 vNor; out float vDepth; out vec3 vColor; flat out int vMat; out float vEmis;
 void main(){
+  vColor = uBaked == 1 ? aCol : uColor; vMat = uBaked == 1 ? int(aME.x + 0.5) : uMat; vEmis = uBaked == 1 ? aME.y : uEmis;
   vec4 w = uModel * vec4(aPos,1.0);
   vWorld = w.xyz;
   vNor = normalize(mat3(uModel) * aNor);
@@ -18,7 +19,7 @@ void main(){
 const FS = `#version 300 es
 precision highp float;
 in vec3 vWorld; in vec3 vNor; in float vDepth;
-uniform vec3 uColor; uniform int uMat; uniform float uEmis; uniform vec3 uCam; uniform float uTime;
+in vec3 vColor; flat in int vMat; in float vEmis; uniform vec3 uCam; uniform float uTime;
 uniform vec3 uLPos[8]; uniform vec3 uLCol[8]; uniform float uLRad[8];
 uniform vec3 uFog; uniform float uFogD; uniform float uFlash;
 uniform int uSky; uniform vec3 uAmbLo; uniform vec3 uAmbHi; uniform vec3 uMoonC; uniform vec3 uMoonD;
@@ -62,13 +63,13 @@ vec3 sky(vec3 d){
 }
 void main(){
   vec3 n = normalize(vNor);
-  vec3 base = uColor; vec3 glowAdd = vec3(0.0);
+  vec3 base = vColor; vec3 glowAdd = vec3(0.0);
   vec3 V = normalize(uCam - vWorld);
-  if(uMat == 5){
+  if(vMat == 5){
     vec3 c = sky(normalize(vWorld - uCam));
     o = vec4(floor(c*24.0+0.5)/24.0, 1.0); return;
   }
-  if(uMat == 1){            // каменные плиты пола + руны
+  if(vMat == 1){            // каменные плиты пола + руны
     vec2 p = vWorld.xz * 0.9; vec2 id = floor(p); vec2 f = fract(p);
     base *= 0.70 + 0.45 * hash(id);
     float e = step(f.x, 0.07) + step(f.y, 0.07);
@@ -80,7 +81,7 @@ void main(){
     float spokes = step(r, 3.4) * step(1.6, r) * step(fract(ang * 12.0 / 6.2832), 0.05);
     base = mix(base, vec3(0.55,0.08,0.06), min(ring + spokes, 1.0));
     base += vec3(0.5,0.05,0.03) * min(ring + spokes, 1.0) * (0.3 + 0.2*sin(uTime*2.0));
-  } else if(uMat == 2){     // кирпич / тёсаный камень
+  } else if(vMat == 2){     // кирпич / тёсаный камень
     vec3 t = cross(vec3(0.,1.,0.), n);
     float u = dot(vWorld, t) * 1.0; float v = vWorld.y * 1.6;
     float row = floor(v); u += mod(row, 2.0) * 0.5;
@@ -88,7 +89,7 @@ void main(){
     float e = step(f.x, 0.06) + step(f.y, 0.09);
     base *= (0.72 + 0.4 * hash(vec2(floor(u*0.8), row))) * (1.0 - 0.5 * min(e,1.0));
     base *= 0.9 + 0.2 * hash(floor(vec2(u, v) * 6.0));
-  } else if(uMat == 7){     // трава и цветы
+  } else if(vMat == 7){     // трава и цветы
     vec2 q = vWorld.xz; float r = length(q);
     base *= 0.62 + 0.55 * hash(floor(q * 5.0));
     base.g *= 0.9 + 0.2 * hash(floor(vec2(q.x * 24.0, q.y * 4.0)));
@@ -96,7 +97,7 @@ void main(){
     base = mix(base, vec3(0.20,0.17,0.12), worn);
     float f2 = hash(floor(q * 11.0) + 3.0), f3 = hash(floor(q * 11.0) + 9.0);
     if(f2 > 0.982 && r > 1.5){ base = f3 > 0.45 ? vec3(0.35,0.5,1.0) : vec3(0.95,0.85,0.3); glowAdd = base * 0.3; }
-  } else if(uMat == 8){     // снег и растоптанная земля
+  } else if(vMat == 8){     // снег и растоптанная земля
     vec2 q = vWorld.xz; float r = length(q);
     base *= 0.9 + 0.14 * hash(floor(q * 4.0));
     float n1 = hash(floor(q * 1.7) + 2.0), n2 = hash(floor(q * 5.0) + 5.0);
@@ -104,7 +105,7 @@ void main(){
     base = mix(base, vec3(0.30,0.24,0.20), mud * 0.85);
     base *= 1.0 - 0.1 * step(0.93, hash(floor(q * 30.0) + 1.0)) * (1.0 - mud);
     if(hash(floor(q * 14.0) + 11.0) > 0.996) glowAdd = vec3(0.3);
-  } else if(uMat == 6){     // дерево / солома
+  } else if(vMat == 6){     // дерево / солома
     base *= 0.8 + 0.3 * hash(floor(vec2(vWorld.y * 9.0, (vWorld.x + vWorld.z) * 3.0)));
   } else {
     base *= 0.93 + 0.14 * hash(floor(vWorld.xy * 12.0) + floor(vWorld.z * 12.0));
@@ -118,11 +119,11 @@ void main(){
     float k = clamp(1.0 - d / uLRad[i], 0.0, 1.0); k *= k;
     float df = max(dot(n, L), 0.0);
     lit += uLCol[i] * df * k;
-    if(uMat == 3){ vec3 H = normalize(L + V); spec += uLCol[i] * pow(max(dot(n,H),0.0), 28.0) * k * 1.4; }
+    if(vMat == 3){ vec3 H = normalize(L + V); spec += uLCol[i] * pow(max(dot(n,H),0.0), 28.0) * k * 1.4; }
   }
   vec3 col = base * lit + spec + glowAdd;
-  if(uMat == 3){ col += vec3(0.02,0.03,0.05) * pow(1.0 - max(dot(n,V),0.0), 3.0) * 4.0; }
-  col = mix(col, base * 1.35, clamp(uEmis, 0.0, 1.0));
+  if(vMat == 3){ col += vec3(0.02,0.03,0.05) * pow(1.0 - max(dot(n,V),0.0), 3.0) * 4.0; }
+  col = mix(col, base * 1.35, clamp(vEmis, 0.0, 1.0));
   col += vec3(1.0,0.6,0.3) * uFlash * 0.0;
   float f = 1.0 - exp(-uFogD * vDepth);
   col = mix(col, uFog, clamp(f, 0.0, 1.0));
@@ -193,7 +194,7 @@ class Renderer {
     this.prog = this.link(VS, FS);
     this.pprog = this.link(PVS, PFS);
     const U = {};
-    for (const n of ['uVP','uModel','uRes','uColor','uMat','uEmis','uCam','uTime','uFog','uFogD','uFlash','uLPos','uLCol','uLRad','uSky','uAmbLo','uAmbHi','uMoonC','uMoonD'])
+    for (const n of ['uVP','uModel','uRes','uColor','uMat','uEmis','uBaked','uCam','uTime','uFog','uFogD','uFlash','uLPos','uLCol','uLRad','uSky','uAmbLo','uAmbHi','uMoonC','uMoonD'])
       U[n] = gl.getUniformLocation(this.prog, n);
     this.U = U;
     this.PU = { uVP: gl.getUniformLocation(this.pprog, 'uVP'), uScale: gl.getUniformLocation(this.pprog, 'uScale') };
@@ -242,7 +243,7 @@ class Renderer {
     gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 3, gl.FLOAT, false, 24, 0);
     gl.enableVertexAttribArray(b); gl.vertexAttribPointer(b, 3, gl.FLOAT, false, 24, 12);
     gl.bindVertexArray(null);
-    return { vao, count: g.P.length / 3 };
+    return { vao, count: g.P.length / 3, g };
   }
   resize() {
     const c = this.canvas, aspect = Math.max(1.2, Math.min(2.4, innerWidth / Math.max(1, innerHeight)));
@@ -264,7 +265,7 @@ class Renderer {
     gl.clearColor(...this.fog, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.cullFace(gl.BACK);
     gl.useProgram(this.prog);
-    const U = this.U;
+    const U = this.U; gl.uniform1i(U.uBaked, 0);
     gl.uniformMatrix4fv(U.uVP, false, this.vp);
     gl.uniform2f(U.uRes, this.canvas.width, this.canvas.height);
     gl.uniform3fv(U.uCam, eye); gl.uniform1f(U.uTime, time);
@@ -278,6 +279,34 @@ class Renderer {
     const m = M4.basis(this.cam, [1,0,0], [0,1,0], [0,0,1], 200, 200, 200);
     this.draw('cube', m, [1,1,1], 5, 0);
     gl.depthMask(true); gl.enable(gl.CULL_FACE);
+  }
+  // запекание статичных предметов мира в один буфер: тысячи вызовов отрисовки превращаются в один
+  bake(items) {
+    const gl = this.gl; let nv = 0;
+    for (const it of items) nv += this.mesh[it.mesh].count;
+    const data = new Float32Array(nv * 11); let o = 0;
+    for (const it of items) {
+      const m = it.model, P = this.mesh[it.mesh].g.P, N = this.mesh[it.mesh].g.N, c = it.color;
+      for (let i = 0; i < P.length; i += 3) {
+        const x = P[i], y = P[i + 1], z = P[i + 2], nx = N[i], ny = N[i + 1], nz = N[i + 2];
+        let ax = m[0] * nx + m[4] * ny + m[8] * nz, ay = m[1] * nx + m[5] * ny + m[9] * nz, az = m[2] * nx + m[6] * ny + m[10] * nz;
+        const l = Math.hypot(ax, ay, az) || 1; ax /= l; ay /= l; az /= l;
+        data[o++] = m[0] * x + m[4] * y + m[8] * z + m[12]; data[o++] = m[1] * x + m[5] * y + m[9] * z + m[13]; data[o++] = m[2] * x + m[6] * y + m[10] * z + m[14];
+        data[o++] = ax; data[o++] = ay; data[o++] = az; data[o++] = c[0]; data[o++] = c[1]; data[o++] = c[2]; data[o++] = it.mat || 0; data[o++] = it.emis || 0;
+      }
+    }
+    const vao = gl.createVertexArray(), buf = gl.createBuffer();
+    gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+    const at = (n, sz, off) => { const a = gl.getAttribLocation(this.prog, n); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, sz, gl.FLOAT, false, 44, off); };
+    at('aPos', 3, 0); at('aNor', 3, 12); at('aCol', 3, 24); at('aME', 2, 36);
+    gl.bindVertexArray(null);
+    return { vao, count: nv };
+  }
+  drawBaked(b) {
+    const gl = this.gl;
+    gl.uniform1i(this.U.uBaked, 1); gl.uniformMatrix4fv(this.U.uModel, false, M4.ident());
+    gl.bindVertexArray(b.vao); gl.drawArrays(gl.TRIANGLES, 0, b.count); this.drawCalls++;
+    gl.uniform1i(this.U.uBaked, 0);
   }
   // mat: 0 обычный, 1 пол, 2 кирпич, 3 металл, 6 дерево/солома
   draw(meshName, model, color, mat = 0, emis = 0) {

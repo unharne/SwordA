@@ -5,9 +5,9 @@
   const fail = e => { const d = $('err'); d.classList.remove('hidden'); d.textContent = 'Ошибка SwordA:\n' + (e && e.stack || e) + '\n\nНужен браузер с поддержкой WebGL2 (Chrome, Edge, Firefox, Safari 15+).'; };
   window.addEventListener('error', ev => fail(ev.error || ev.message));
   let R, snd, ui, game;
-  try { R = new Renderer($('view')); snd = new Sound(); ui = new UI(); game = new Game(R, snd, ui); ui.game = game; } catch (e) { fail(e); return; }
+  try { R = new Renderer($('view')); snd = new Sound(); ui = new UI(); game = new Game(R, snd, ui); ui.game = game; ui.show('menu'); } catch (e) { fail(e); return; }
 
-  const S = { sens: 1, vol: 0.8, music: 1, hints: 1, ctl: 1, res: 240, diff: 1, pArmor: 1, eArmor: 1, map: 0 };
+  const S = { sens: 1, vol: 0.8, music: 1, hints: 1, ctl: 1, res: 240, diff: 1, pArmor: 1, eArmor: 1, map: 0, camp: 0 };
   try { Object.assign(S, JSON.parse(localStorage.getItem('sworda') || '{}')); } catch (e) {}
   const save = () => { try { localStorage.setItem('sworda', JSON.stringify(S)); } catch (e) {} };
   const keys = {}; let playing = false, lastMode = 'duel';
@@ -27,7 +27,7 @@
     snd.setVolume(S.vol); snd.setMusic(!!S.music); game.opts.hints = !!S.hints; R.lineH = S.res; R.resize();
     if (!MAPS[S.map]) S.map = 0; if (!DIFFS[S.diff]) S.diff = 1;
     $('hud').classList.toggle('noctl', !S.ctl);
-    $('lordNote').classList.toggle('hidden', S.diff !== 3); $('eArmorRow').classList.toggle('dim', S.diff === 3);
+    $('eArmorRow').classList.toggle('dim', S.diff === 3);
     $('mapDesc').textContent = MAPS[S.map].desc;
     for (const c of document.querySelectorAll('.mapc')) c.classList.toggle('on', +c.dataset.i === +S.map);
     for (const seg of document.querySelectorAll('.seg')) { const k = seg.dataset.key; for (const b of seg.children) b.classList.toggle('on', +b.dataset.v === +S[k]); }
@@ -43,12 +43,33 @@
   let prevScreen = 'menu';
   function begin(mode) {
     snd.init(); lastMode = mode; ui.show(null); ui.hud(true);
-    game.start(mode, { diff: S.diff, pArmor: S.pArmor, eArmor: S.eArmor, hints: !!S.hints, map: MAPS[S.map].id }); playing = true; lock();
+    if (mode === 'camp') {
+      if (S.camp >= CAMPAIGN.length || S.camp < 0) S.camp = 0; const st = CAMPAIGN[S.camp];
+      game.start('duel', { stage: st, diff: st.lord ? 3 : 1, pArmor: S.pArmor, eArmor: st.armor, hints: !!S.hints, map: st.map });
+    } else game.start(mode, { stage: null, diff: S.diff, pArmor: S.pArmor, eArmor: S.eArmor, hints: !!S.hints, map: MAPS[S.map].id });
+    playing = true; lock();
   }
   function pause() { if (!playing || game.paused) return; game.paused = true; ui.show('pause'); releaseKeys(); }
   function resume() { ui.show(null); game.paused = false; lock(); }
   function quit() { playing = false; game.paused = true; game.player = null; ui.hud(false); ui.show('menu'); document.exitPointerLock && document.exitPointerLock(); }
+  // ---------- прохождение ----------
+  function renderCamp() {
+    const row = $('campRow'), RN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
+    row.innerHTML = CAMPAIGN.map((s, i) => `<div class="cs ${i < S.camp ? 'done' : i === S.camp ? 'cur' : 'lock'}" title="${s.name}"><b>${RN[i]}</b><span class="cimg">${PX.svg(PX.O[i > S.camp ? 'lock' : s.icon], 40)}${i < S.camp ? '<em>' + PX.svg(PX.O.check, 18) + '</em>' : ''}</span><small>${i <= S.camp ? s.name : '???'}</small></div>`).join('');
+    $('campResetBtn').classList.toggle('hidden', S.camp === 0);
+  }
+  ui.onOver = (win, wins) => {
+    if (lastMode !== 'camp') return false;
+    if (win) {
+      S.camp = Math.min(CAMPAIGN.length, S.camp + 1); save();
+      if (S.camp >= CAMPAIGN.length) { $('overT').textContent = 'Тёмный лорд повержен'; $('overS').textContent = ''; $('overRetry').classList.add('hidden'); ui.show('over'); }
+      else { game.player = null; playing = false; ui.hud(false); renderCamp(); ui.show('camp'); }
+    } else { $('overT').textContent = 'Поражение'; $('overS').textContent = ''; $('overRetry').classList.remove('hidden'); ui.show('over'); }
+    document.exitPointerLock && document.exitPointerLock(); return true;
+  };
   const acts = {
+    camp: () => { prevScreen = 'menu'; renderCamp(); ui.show('camp'); }, campGo: () => { if (S.camp >= CAMPAIGN.length) S.camp = 0; begin('camp'); },
+    campReset: () => { S.camp = 0; save(); renderCamp(); },
     duel: () => { prevScreen = 'menu'; ui.show('duelSetup'); }, train: () => begin('train'),
     settings: () => { prevScreen = 'menu'; ui.show('settings'); }, help: () => { prevScreen = 'menu'; ui.show('help'); },
     help2: () => { prevScreen = 'pause'; ui.show('help'); },
@@ -112,7 +133,7 @@
         }
         game.update(dt); ui.update(game);
       }
-      if (game.player) game.render(); else menuScene(now / 1000, dt);
+      if (game.player) game.render();   // в меню 3D не рисуем: фон закрыт дымом
     } catch (e) { fail(e); return; }
     requestAnimationFrame(frame);
   }
