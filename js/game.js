@@ -123,12 +123,12 @@ class Game {
         const cov = this.coverage(def, A), mp = this.midBlade(att, def);
         if (cov === 2) {
           const late = def.gChange - raise;
-          if (late <= def.grp.parryWin * 0.9 * (att.lord ? 0.55 : 1)) {
+          if (late <= def.grp.parryWin * 0.9 * (att.lord ? 0.75 : 1)) {
             att.stagger(0.8); att.stam = Math.max(0, att.stam - 12); def.riposte = 1.1;
             this.hitFx(mp, 'clash'); this.sfx('parry'); this.cam.shake = 0.22; this.hitstop = 0.08; att.push(V.mul(dir, -1), 0.5);
             this.ui.popup('ПАРИРОВАНИЕ!', this.pp(def, 2.0), 'good'); return;
           }
-          const cost = A.dmg * 0.42 * def.stc.blockCost * def.grp.blockCost * def.arm.drain * (att.lord ? 1.7 : 1);
+          const cost = A.dmg * 0.42 * def.stc.blockCost * def.grp.blockCost * def.arm.drain * (att.lord ? 1.45 : 1);
           this.hitFx(mp, 'metal'); this.sfx('clang', 0.9); this.cam.shake = 0.14; att.push(V.mul(dir, -1), 0.25); def.push(dir, 0.18); att.recDur += 0.12;
           if (def.stam < cost) { def.stam = 0; def.stagger(0.9); this.ui.popup('ЗАЩИТА ПРОБИТА', this.pp(def, 2.0), 'bad'); }
           else { def.stam -= cost; this.ui.popup('БЛОК', this.pp(def, 2.0), 'info'); }

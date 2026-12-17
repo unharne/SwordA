@@ -1,14 +1,26 @@
 'use strict';
 /* SwordA — боец: конечный автомат боя (замах, удар, защита, оглушение), выносливость, раны */
 const BODY_R = 0.32;
+// Внешний вид бойца: разные головные уборы, шлемы, сюрко, цвета ткани и стали
+const LOOK_CLOTH = [[0.5, 0.36, 0.14], [0.36, 0.23, 0.12], [0.3, 0.3, 0.32], [0.3, 0.12, 0.3], [0.12, 0.12, 0.14], [0.5, 0.2, 0.1], [0.42, 0.4, 0.3], [0.4, 0.1, 0.12]];
+const LOOK_TAB = [[0.12, 0.2, 0.38], [0.55, 0.5, 0.38], [0.1, 0.1, 0.12], [0.45, 0.36, 0.12], [0.32, 0.32, 0.34], [0.3, 0.14, 0.32], [0.48, 0.16, 0.1], [0.5, 0.08, 0.1]];
+const LOOK_STEEL = [[1, 1, 1], [1.12, 1.12, 1.15], [0.62, 0.62, 0.7], [0.5, 0.5, 0.56], [1.1, 0.98, 0.78], [0.8, 0.88, 1]];
+function makeLook(armor, seed) {
+  let s = (seed * 2654435761 + 12345) >>> 0; const R = () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }, P = a => a[Math.floor(R() * a.length)];
+  const L = { c1: P(LOOK_CLOTH), c2: P(LOOK_CLOTH).map(v => v * 0.5), hat: P(LOOK_CLOTH).map(v => v * 0.8), head: Math.floor(R() * (armor === 0 ? 5 : 4)), cape: R() < 0.45, belt: R() < 0.6 ? [0.12, 0.08, 0.05] : null,
+    tab: armor > 0 && R() < 0.75 ? P(LOOK_TAB) : null, steel: P(LOOK_STEEL), plume: P(LOOK_TAB), beard: R() < 0.3 ? [0.14, 0.09, 0.06] : null };
+  if (L.tab && R() < 0.5) L.trim = [0.55, 0.5, 0.35];
+  if (armor === 1) L.mail = P([[0.42, 0.34, 0.22], [0.36, 0.37, 0.41], [0.3, 0.3, 0.3], [0.38, 0.3, 0.2], [0.34, 0.33, 0.35]]);
+  return L;
+}
 const newInput = () => ({ mx: 0, mz: 0, atk: false, grd: false, aim: [0, 0], gaim: [0, 1], stance: -1, grip: false, dodge: false, kick: false });
 
 class Fighter {
   constructor(o) {
     this.name = o.name || 'Боец'; this.isPlayer = !!o.isPlayer; this.isDummy = false;
     this.pos = o.pos.slice(); this.yaw = o.yaw || 0; this.armor = o.armor ?? 1; this.color = o.color || [0.2, 0.3, 0.6];
-    this.skin = o.skin || [0.72, 0.55, 0.45];
-    this.maxHp = o.maxHp || 100; this.lord = !!o.lord; this.dmgMul = this.lord ? 1.35 : 1;
+    this.skin = o.skin || [0.72, 0.55, 0.45]; this.look = o.look || null;
+    this.maxHp = o.maxHp || 100; this.lord = !!o.lord; this.dmgMul = this.lord ? 1.2 : 1;
     this.reset();
   }
   reset() {
@@ -89,10 +101,10 @@ class Fighter {
   }
   stagger(t) {
     if (this.state === 'dead') return;
-    if (this.lord) { t *= 0.3; if (t < 0.12) return; }
+    if (this.lord) { t *= 0.5; if (t < 0.12) return; }
     this.staggerT = Math.max(t, 0.1); this.enter('stagger'); this.attack = null; this.wt = 0;
   }
-  push(dir, dist) { if (this.lord) dist *= 0.3; this.kb[0] += dir[0] * dist * 7; this.kb[1] += dir[2] * dist * 7; }
+  push(dir, dist) { if (this.lord) dist *= 0.5; this.kb[0] += dir[0] * dist * 7; this.kb[1] += dir[2] * dist * 7; }
   die() { this.state = 'dead'; this.st = 0; this.hp = 0; }
 
   update(dt) {

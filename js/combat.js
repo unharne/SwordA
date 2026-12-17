@@ -67,20 +67,20 @@ const ARMORS = [
 ];
 
 const DIFFS = [
-  { name: 'Новичок', react: 0.42, acc: 0.5, aggr: 0.55, think: 0.8, perfect: 0.06, hp: 100, dmg: 0.95 },
-  { name: 'Воин', react: 0.24, acc: 0.8, aggr: 0.8, think: 0.5, perfect: 0.2, hp: 115, dmg: 1.05 },
-  { name: 'Мастер', react: 0.12, acc: 0.96, aggr: 0.96, think: 0.3, perfect: 0.5, hp: 140, dmg: 1.15 },
-  { name: 'Тёмный лорд', react: 0.06, acc: 1, aggr: 1, think: 0.15, perfect: 0.8, cheat: true },   // нечестный: читает замах и защиту, не устаёт, почти не шатается
+  { name: 'Новичок', react: 0.42, acc: 0.5, aggr: 0.55, think: 0.8, perfect: 0.06, iq: 0.3, hp: 100, dmg: 0.95 },
+  { name: 'Воин', react: 0.24, acc: 0.8, aggr: 0.8, think: 0.5, perfect: 0.2, iq: 0.62, hp: 115, dmg: 1.05 },
+  { name: 'Мастер', react: 0.12, acc: 0.96, aggr: 0.96, think: 0.3, perfect: 0.5, iq: 0.9, hp: 140, dmg: 1.15 },
+  { name: 'Тёмный лорд', react: 0.1, acc: 1, aggr: 1, think: 0.15, perfect: 0.8, iq: 0.9, cheat: true },   // нечестный: читает замах и защиту, не устаёт, почти не шатается
 ];
 // Прохождение: восемь боёв с нарастающей сложностью
 const CAMPAIGN = [
-  { name: 'Ополченец', armor: 0, map: 'cathedral', icon: 'diff0', ai: { react: 0.46, acc: 0.45, aggr: 0.5, think: 0.9, perfect: 0.04 }, hp: 90, dmg: 0.9 },
-  { name: 'Наёмник', armor: 1, map: 'meadow', icon: 'diff0', ai: { react: 0.38, acc: 0.58, aggr: 0.62, think: 0.7, perfect: 0.08 }, hp: 100, dmg: 0.95 },
-  { name: 'Стражник', armor: 1, map: 'winter', icon: 'diff1', ai: { react: 0.3, acc: 0.7, aggr: 0.74, think: 0.6, perfect: 0.14 }, hp: 110, dmg: 1 },
-  { name: 'Рыцарь', armor: 2, map: 'cathedral', icon: 'diff1', ai: { react: 0.24, acc: 0.8, aggr: 0.82, think: 0.5, perfect: 0.22 }, hp: 120, dmg: 1.05 },
-  { name: 'Дуэлянт', armor: 1, map: 'meadow', icon: 'diff2', ai: { react: 0.18, acc: 0.9, aggr: 0.9, think: 0.4, perfect: 0.34 }, hp: 125, dmg: 1.1 },
-  { name: 'Чемпион', armor: 2, map: 'winter', icon: 'diff2', ai: { react: 0.13, acc: 0.95, aggr: 0.95, think: 0.3, perfect: 0.46 }, hp: 140, dmg: 1.15 },
-  { name: 'Чёрный маршал', armor: 2, map: 'cathedral', icon: 'foe', ai: { react: 0.09, acc: 0.98, aggr: 0.98, think: 0.22, perfect: 0.62 }, hp: 155, dmg: 1.2 },
+  { name: 'Ополченец', armor: 0, map: 'cathedral', icon: 'diff0', ai: { react: 0.46, acc: 0.45, aggr: 0.5, think: 0.9, perfect: 0.04, iq: 0.2 }, hp: 90, dmg: 0.9 },
+  { name: 'Наёмник', armor: 1, map: 'meadow', icon: 'diff0', ai: { react: 0.38, acc: 0.58, aggr: 0.62, think: 0.7, perfect: 0.08, iq: 0.32 }, hp: 100, dmg: 0.95 },
+  { name: 'Стражник', armor: 1, map: 'winter', icon: 'diff1', ai: { react: 0.3, acc: 0.7, aggr: 0.74, think: 0.6, perfect: 0.14, iq: 0.46 }, hp: 110, dmg: 1 },
+  { name: 'Рыцарь', armor: 2, map: 'cathedral', icon: 'diff1', ai: { react: 0.24, acc: 0.8, aggr: 0.82, think: 0.5, perfect: 0.22, iq: 0.6 }, hp: 120, dmg: 1.05 },
+  { name: 'Дуэлянт', armor: 1, map: 'meadow', icon: 'diff2', ai: { react: 0.18, acc: 0.9, aggr: 0.9, think: 0.4, perfect: 0.34, iq: 0.74 }, hp: 125, dmg: 1.1 },
+  { name: 'Чемпион', armor: 2, map: 'winter', icon: 'diff2', ai: { react: 0.13, acc: 0.95, aggr: 0.95, think: 0.3, perfect: 0.46, iq: 0.86 }, hp: 140, dmg: 1.15 },
+  { name: 'Чёрный маршал', armor: 2, map: 'cathedral', icon: 'foe', ai: { react: 0.09, acc: 0.98, aggr: 0.98, think: 0.22, perfect: 0.62, iq: 0.95 }, hp: 155, dmg: 1.2 },
   { name: 'Тёмный лорд', armor: 2, map: 'meadow', icon: 'diff3', lord: true, ai: DIFFS[3], hp: 150, dmg: 1 },
 ];
 
