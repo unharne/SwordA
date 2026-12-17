@@ -227,7 +227,7 @@ class Game {
     r.setLights(this.world.lights(this.flash, this.player.pos, this.foe.pos)); r.begin(c.pos, c.look, c.fov, this.time, c.up, 0.05);
     this.world.draw(r);
     this.foe.render(r); if (this.debugCam) this.player.render(r); else this.player.renderFP(r);
-    r.drawParticles(this.world.amb.length ? this.particles.concat(this.world.amb) : this.particles);
+    r.drawParticles(this.particles, this.world.amb);
   }
 }
 if (typeof module !== 'undefined') module.exports = { Game };

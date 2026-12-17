@@ -131,7 +131,8 @@
           I.mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
           I.mz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
         }
-        game.update(dt); ui.update(game);
+        const sub = Math.min(3, Math.ceil(dt / 0.034)); for (let k = 0; k < sub; k++) game.update(dt / sub);   // при просадках FPS шаги делятся — меньше проскоков и артефактов
+        ui.update(game);
       }
       if (game.player) game.render();   // в меню 3D не рисуем: фон закрыт дымом
     } catch (e) { fail(e); return; }

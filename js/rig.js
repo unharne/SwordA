@@ -145,10 +145,6 @@ const Rig = {
   lordCloak(r, R, torsoF, capeTop, fw, rt, up, tint) {
     const IRON = [0.05, 0.05, 0.07], CLOAK = [0.035, 0.03, 0.045], sway = Math.sin(this.time * 1.4) * 0.04;
     const sp = Math.hypot(this.vel[0], this.vel[1]);
-    // тяжёлый плащ до земли
-    const end = V.add(V.madd(capeTop, fw, -0.18 - 0.05 * sp + sway), [0, -1.5 + this.fall * 0.8, 0]);
-    r.limb(capeTop, end, 0.72, 0.045, tint(CLOAK), rt);
-    r.limb(V.madd(capeTop, torsoF.z, 0.02), V.madd(end, torsoF.z, 0.1), 0.6, 0.02, [0.02, 0.02, 0.03], rt);
     // шары-наплечники
     for (const s of [R.shR, R.shL]) {
       r.draw('sph', M4.basis(V.add(s, [0, 0.07, 0]), torsoF.x, torsoF.y, torsoF.z, 0.2, 0.17, 0.2), [0.07, 0.07, 0.1], 3, 0);
@@ -212,7 +208,7 @@ const Rig = {
     const capeTop = V.madd(V.add(R.chest, [0, 0.18, 0]), torsoF.z, -0.17);
     const sp = Math.hypot(this.vel[0], this.vel[1]);
     const capeEnd = V.add(V.madd(capeTop, fw, -0.12 - 0.04 * sp + Math.sin(this.time * 1.7) * 0.03), [0, (this.lord || this.isPlayer ? -0.95 : -0.55) + this.fall * 0.7, 0]);
-    if (!this.lord) { if (this.isPlayer) r.limb(capeTop, capeEnd, 0.5, 0.03, dark, rt); }
+    if (!this.lord) { /* плащей нет */ }
     else this.lordCloak(r, R, torsoF, capeTop, fw, rt, up, tint);
     // голова
     const hf = frameZ(V.madd(fw, torsoF.z, 0.5), up), skin = this.skin;

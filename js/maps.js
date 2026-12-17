@@ -270,3 +270,4 @@ World.prototype.buildWinter = function () {
   for (let i = 0; i < 280; i++) this.addAmb({ kind: 'snow', pos: [r(-17, 17), r(0, 10), r(-17, 17)], v: r(0.5, 1.1), s: r(0, 9), cx: 0, cz: 0, col: [1, 1, 1], size: r(1.1, 1.9), max: 1, life: 1 });
   this.lightDefs.push({ pos: [0, 6, 0], col: [0.3, 0.32, 0.42], rad: 18, ph: 0, ember: true });
 };
+

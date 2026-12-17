@@ -327,11 +327,12 @@ class Renderer {
     const fr = frameZ(d, hint || [0, 1, 0]);
     this.box(V.mul(V.add(a, b), 0.5), fr, w, h, len, color, mat, 0, mesh);
   }
-  drawParticles(list) {
-    if (!list.length) return;
-    const gl = this.gl, n = Math.min(list.length, 4096), buf = new Float32Array(n * 8);
+  drawParticles(list, list2) {
+    const n1 = list.length, n2 = list2 ? list2.length : 0, n = Math.min(n1 + n2, 4096);
+    if (!n) return;
+    const gl = this.gl, buf = this.pdata || (this.pdata = new Float32Array(4096 * 8));
     for (let i = 0; i < n; i++) {
-      const p = list[i], o = i * 8, a = Math.min(1, p.life / p.max * 2);
+      const p = i < n1 ? list[i] : list2[i - n1], o = i * 8, a = Math.min(1, p.life / p.max * 2);
       buf[o] = p.pos[0]; buf[o+1] = p.pos[1]; buf[o+2] = p.pos[2];
       buf[o+3] = p.col[0]; buf[o+4] = p.col[1]; buf[o+5] = p.col[2]; buf[o+6] = a; buf[o+7] = p.size;
     }

@@ -16,6 +16,17 @@ class AI {
     this.guardUntil = 0; this.guardOct = 2; this.wantGuard = false; this.dodgeReq = null;
     this.retreatT = 0; this.lastOct = []; this.hist = new Array(8).fill(0); this.thrusts = 0; this.total = 0;
     this.gHist = new Array(8).fill(0); this.hits = 0; this.taken = 0; this.lastP = '';
+    // характер: агрессор / осторожный / контратакующий / непредсказуемый
+    this.persona = this.lordy ? 'counter' : (diff.persona || pick(['aggressive', 'cautious', 'counter', 'wild']));
+    this.pm = { aggressive: { thr: -0.14, gap: 0.65, dodge: -0.08, back: -0.15, counter: 0, flick: 0 },
+      cautious: { thr: 0.14, gap: 1.35, dodge: 0.1, back: 0.2, counter: 0, flick: 0.05 },
+      counter: { thr: 0.1, gap: 1.1, dodge: 0, back: 0.05, counter: 0.6, flick: 0.12 },
+      wild: { thr: 0, gap: 1, dodge: 0.05, back: 0, counter: 0.1, flick: -0.05 } }[this.persona];
+    // индивидуальный стиль: любимые направления, любовь к тычкам, любимые стойки
+    const fav = []; while (fav.length < 3) { const o = Math.floor(Math.random() * 8); if (!fav.includes(o)) fav.push(o); }
+    this.style = { fav, thrust: rnd(0.55, 1.6), stances: [pick([0, 1, 2, 3, 4]), pick([0, 1, 2, 3, 4])], feint: rnd(0.5, 1.5) };
+    this.mode = 'normal'; this.modeT = 0; this.distErr = 0; this.errT = rnd(1, 3); this.lastPOct = -1; this.repeat = 0;
+    this.mistake = this.lordy ? 0.02 : 0.03 + (1 - this.iq) * 0.14;
   }
   idle() { const I = this.f.in; I.mx = I.mz = 0; I.atk = I.grd = false; }
 
@@ -45,23 +56,26 @@ class AI {
     const f = this.f, st = f.stc, d = this.d, w = [];
     const guarding = p.state === 'guard' || p.in.grd;
     if (guarding && (this.cheat || Math.random() < this.iq)) { const b = this.bestVs(p); if (b) return b; }
-    // привычки: если вы любите один гард — бьём в противоположный сектор
+    // привычки: любимые направления бота и привычный гард игрока (его гард прикрывает сектор, противоположный по вертикали)
+    const gt = this.gTot(), learn = Math.min(1, gt / 6) * this.iq;
     for (let o = 0; o < 8; o++) {
       let k = 1 / st.cutReady[o];
       if (this.lastOct.slice(-2).includes(o)) k *= 0.4;
-      const gh = this.gHist[(o + 4) % 8]; k *= 1 + (this.iq > 0.5 ? 0 : 0) - Math.min(0.6, gh / (1 + this.gTot()) * 1.2) + 0.0;
+      if (this.style.fav.includes(o)) k *= 2.2;
+      const v = octVec(o), cov = octOf(v[0], -v[1]);
+      k *= 1 - Math.min(0.55, this.gHist[cov] / (1 + gt) * 1.3 * learn);
       w.push([o, Math.max(0.1, k)]);
     }
-    w.push(['t', (1.1 / st.thrustReady) * (f.grip === 1 ? 2.8 : 1) * (this.thrustRisk(p) ? 0.5 : 1)]);
+    w.push(['t', (1.1 / st.thrustReady) * this.style.thrust * (f.grip === 1 ? 2.8 : 1) * (this.thrustRisk(p) ? 0.5 : 1)]);
     if (f.grip === 1) for (let i = 0; i < 8; i++) w[i][1] *= 0.15;
     let tot = w.reduce((a, b) => a + b[1], 0), r = Math.random() * tot, c = w[0][0];
     for (const [k, v] of w) { r -= v; if (r <= 0) { c = k; break; } }
     const hold = rnd(0, 0.28) * (d.aggr > 0.8 ? 0.5 : 1);
     if (c === 't') {
       const a = p.armor === 2 ? (Math.random() < 0.7 ? 0.5 : 0) : (Math.random() < 0.3 ? 0.5 : (Math.random() < 0.15 ? -0.5 : 0));
-      return { thrust: true, aim: [0, a], hold, feint: Math.random() < 0.05 + this.iq * 0.1 };
+      return { thrust: true, aim: [0, a], hold, feint: Math.random() < (0.05 + this.iq * 0.1) * this.style.feint };
     }
-    const v = octVec(c); return { thrust: false, aim: [v[0] * 0.95, v[1] * 0.95], oct: c, hold, feint: Math.random() < 0.06 + this.iq * 0.14 };
+    const v = octVec(c); return { thrust: false, aim: [v[0] * 0.95, v[1] * 0.95], oct: c, hold, feint: Math.random() < (0.06 + this.iq * 0.14) * this.style.feint * (this.persona === 'wild' ? 1.8 : 1) };
   }
   gTot() { let s = 0; for (const v of this.gHist) s += v; return s; }
   thrustRisk(p) { return p.thrustCd > 0; }
@@ -72,6 +86,7 @@ class AI {
     for (let i = 0; i < 8; i++) this.gHist[i] *= (1 - dt * 0.05);
     if (th && !this.th) {
       this.total++; if (th.thrust) this.thrusts++; else this.hist[th.oct]++;
+      const key = th.thrust ? 8 : th.oct; this.repeat = key === this.lastPOct ? this.repeat + 1 : 0; this.lastPOct = key;
       this.onThreat(p, th);
     }
     if (!th && this.th) { this.def = null; }
@@ -88,10 +103,13 @@ class AI {
     const lowSt = f.stam < 34, canDodge = f.stam >= 14 && this.dodgeCool <= 0;
     let kind = 'block';
     const r = Math.random();
-    const pFlick = (th.thrust ? 0.6 : 0.8) * iq * (f.state === 'stagger' ? 0 : 1);
-    let pDodge = 0.1 + 0.3 * iq + (th.thrust ? this.thrustRate() * 0.4 : 0) + (lowSt ? 0.35 : 0);
+    // обучение: если игрок повторяется или у него явная любимая атака — бот к ней готов
+    const key = th.thrust ? 8 : th.oct, share = this.total >= 4 ? (key === 8 ? this.thrusts : this.hist[key]) / this.total : 0;
+    const learned = Math.min(1, this.total / 10) * iq * Math.min(1, share * 2 + this.repeat * 0.25);
+    const pFlick = Math.min(0.97, (th.thrust ? 0.6 : 0.8) * iq * (f.state === 'stagger' ? 0 : 1) + learned * 0.3 + this.pm.flick + (this.mode === 'panic' ? -0.5 : 0));
+    let pDodge = 0.1 + 0.3 * iq + (th.thrust ? this.thrustRate() * 0.4 : 0) + (lowSt ? 0.35 : 0) + this.pm.dodge + (this.mode === 'flee' ? 0.3 : 0) + learned * 0.15;
     if (this.lordy) pDodge = 0.2;
-    const pBack = (edge && iq > 0.35 ? 0.28 + 0.3 * iq : 0) * (f.state === 'idle' || f.state === 'guard' ? 1 : 0);
+    const pBack = (edge && iq > 0.35 ? 0.28 + 0.3 * iq + this.pm.back + (this.mode === 'flee' ? 0.25 : 0) : 0) * (f.state === 'idle' || f.state === 'guard' ? 1 : 0);
     if (r < pBack) kind = 'back';
     else if (canDodge && r < pBack + pDodge * (1 - pFlick * 0.5)) kind = 'dodge';
     else if (Math.random() < pFlick) kind = 'flick';
@@ -99,7 +117,10 @@ class AI {
     if (lowSt && !canDodge && kind !== 'back') kind = 'block';
     // читаем замах с неточностью
     let need = this.needOct(th);
+    // человеческая ошибка: зевнул удар / поздно среагировал
+    if (Math.random() < this.mistake * (this.mode === 'panic' ? 3 : 1)) kind = 'oops';
     this.def = { kind, need, err: Math.random() > d.acc && !this.cheat, done: false, lat: d.react * rnd(0.25, 0.5) * (1.2 - iq * 0.5) };
+    if (learned > 0.35) this.def.lat *= 0.5;
     this.def.t0 = this.now;
     if (f.state === 'windup' && Math.random() < 0.3 * (1 - iq)) this.def.counter = true;   // слабые бойцы пытаются «обменяться» ударами
     if (f.state === 'windup' && !this.def.counter) this.plan = null;
@@ -108,10 +129,10 @@ class AI {
   defend(dt, p, th) {
     const f = this.f, I = f.in, D = this.def; if (!th || !D) return false;
     if (f.state === 'stagger' || f.state === 'strike' || f.state === 'dead' || f.state === 'dodge') return false;
-    if (D.counter) return false;
+    if (D.counter || D.kind === 'oops') return false;
     const since = this.now - D.t0;
     const dist = V.dist(f.pos, p.pos);
-    if (since < this.d.react * 0.55 * (1.2 - this.iq * 0.5)) return false;      // ещё не отреагировал
+    if (since < this.d.react * 0.55 * (1.2 - this.iq * 0.5) * (this.mode === 'panic' ? 1.8 : 1) * (D.lat < this.d.react * 0.25 ? 0.5 : 1)) return false;      // ещё не отреагировал
     if (th.phase === 'windup') {
       // выжидаем: поднимаем гард «в ложную сторону», чтобы потом переключить его в момент удара
       if (D.kind === 'block') { this.setGuard(D.need, 0.4); return true; }
@@ -164,7 +185,7 @@ class AI {
       if (rem > close * 0.6 + 0.04) { s += 1.3; why = 'punish'; }
     }
     if (f.riposte > 0) { s += 1.2; why = 'riposte'; }
-    if (this.after && this.now < this.after + 0.5 && this.now > this.after - 0.2 && (p.state === 'recover' || p.state === 'idle')) { s += 0.9; why = why || 'counter'; }
+    if (this.after && this.now < this.after + 0.5 && this.now > this.after - 0.2 && (p.state === 'recover' || p.state === 'idle')) { s += 0.9 + this.pm.counter; why = why || 'counter'; }
     if (p.exhaust || p.stam < 18) { s += 0.9; why = why || 'tired'; }
     else if (p.stam < 35) s += 0.35;
     if (p.state === 'idle' && !p.in.grd) s += 0.35;
@@ -177,12 +198,30 @@ class AI {
     s += this.thrustRate() > 0.4 ? -0.15 : 0;
     return { s, why };
   }
+  // психология боя: страх при тяжёлом ранении, паника, ва-банк
+  psych(dt, p) {
+    const f = this.f; this.modeT -= dt; this.errT -= dt;
+    if (this.errT <= 0) { this.errT = rnd(1.2, 3); this.distErr = Math.random() < this.mistake * 2.5 ? rnd(-0.4, 0.55) : 0; }   // иногда неверно оценивает дистанцию
+    if (this.lordy) return;
+    const hp = f.hp / f.maxHp, php = p.hp / p.maxHp;
+    if (this.modeT > 0) return;
+    this.mode = 'normal';
+    if (hp < 0.3 && php > 0.35) {
+      const r = Math.random();
+      if (this.persona === 'aggressive') { this.mode = r < 0.75 ? 'allin' : 'flee'; }
+      else if (this.persona === 'wild') { this.mode = r < 0.4 ? 'panic' : r < 0.7 ? 'allin' : 'flee'; }
+      else this.mode = r < 0.7 ? 'flee' : (r < 0.85 ? 'panic' : 'allin');
+      this.modeT = rnd(2.5, 5);
+      if (this.mode === 'flee') this.retreatT = this.modeT * 0.7;
+    } else if (php < 0.25 && hp > 0.3 && this.persona !== 'cautious') { this.mode = 'allin'; this.modeT = 3; }   // добить раненого
+  }
   update(dt, p) {
     const f = this.f, I = f.in, d = this.d, iq = this.iq; this.now += dt;
     this.gap -= dt; this.swapT -= dt; this.strafeT -= dt; this.kickCool -= dt; this.dodgeCool -= dt; this.tick -= dt; this.retreatT -= dt;
     const dist = V.dist(f.pos, p.pos), rch = f.reach();
     const th = p.threat();
     this.observe(dt, p, th);
+    this.psych(dt, p);
     this.th = th;
     // бой запоминает, как идут дела
     I.mx = I.mz = 0;
@@ -199,7 +238,7 @@ class AI {
       this.swapT = rnd(3, 7) / (0.5 + d.aggr);
       const want = p.armor === 2 ? (Math.random() < 0.6 ? 1 : 2) : 0;
       if (f.grip !== want) I.grip = true;
-      if (Math.random() < 0.6) I.stance = pick([0, 1, 2, 3, 4]);
+      if (Math.random() < 0.7) I.stance = Math.random() < 0.7 ? pick(this.style.stances) : pick([0, 1, 2, 3, 4]);
     }
     if (p.armor === 2 && f.grip === 0 && f.state === 'idle') I.grip = true;
     if (p.armor < 2 && f.grip !== 0 && f.state === 'idle' && Math.random() < 0.02) I.grip = true;
@@ -214,12 +253,16 @@ class AI {
         const ok = (f.state === 'idle' || f.state === 'guard') && !f.exhaust;
         if (ok) {
           const o = this.openness(p, dist, rch);
-          const reach = dist <= rch + BODY_R + 0.25 + (o.why ? 0.45 : 0);
+          const reach = dist <= rch + BODY_R + 0.25 + (o.why ? 0.45 : 0) + this.distErr;
           // порог «повода» атаковать: чем выше агрессия — тем ниже; лорд требует веский повод
-          let thr = this.lordy ? 1.0 : 0.62 - d.aggr * 0.3 - (1 - iq) * 0.12;
-          let minGap = this.lordy ? 1.0 : 0.3 + (1 - d.aggr) * 1.2;
+          let thr = this.lordy ? 1.0 : 0.62 - d.aggr * 0.3 - (1 - iq) * 0.12 + this.pm.thr;
+          let minGap = this.lordy ? 1.0 : (0.3 + (1 - d.aggr) * 1.2) * this.pm.gap;
+          if (this.persona === 'wild' && !this.lordy) thr += rnd(-0.3, 0.3);
+          if (this.mode === 'allin') { thr -= 0.45; minGap *= 0.35; }
+          else if (this.mode === 'panic') { thr -= 0.3; minGap *= 0.5; }
+          else if (this.mode === 'flee') { thr += 0.7; }
           const probe = Math.random() < (this.lordy ? 0.03 : 0.08 * d.aggr) * (this.gap < -1 ? 2 : 1);   // редкая разведка боем
-          if (reach && f.stam > (o.why ? 16 : 34) && ((o.s >= thr && this.gap <= (o.why === 'punish' || o.why === 'riposte' ? 0 : minGap * 0.4)) || (probe && this.gap <= 0 && p.state !== 'windup'))) {
+          if (reach && f.stam > (o.why ? 16 : (Math.random() < this.mistake ? 6 : 34)) && ((o.s >= thr && this.gap <= (o.why === 'punish' || o.why === 'riposte' ? 0 : minGap * 0.4)) || (probe && this.gap <= 0 && p.state !== 'windup'))) {
             this.plan = this.chooseAttack(p); this.plan.t = 0; this.plan.why = o.why;
           }
         }
@@ -253,7 +296,9 @@ class AI {
     let mx = 0, mz = 0; const pr = p.reach() + BODY_R, ideal = Math.max(rch + BODY_R - 0.05, Math.min(pr + 0.2, rch + BODY_R + 0.35));
     if (this.strafeT <= 0) { this.strafe = -this.strafe; this.strafeT = rnd(0.8, 2.6); }
     const pressure = (p.exhaust || p.stam < 22 || p.state === 'recover' || p.state === 'stagger');
-    if (f.stam < 25) { mz = dist < 3.2 ? -0.6 : 0; mx = this.strafe * 0.4; }
+    if (this.mode === 'flee' && dist < 6) { mz = -1; mx = this.strafe * 0.5; }
+    else if (this.mode === 'panic') { mz = Math.sin(this.now * 7) * 0.9; mx = Math.cos(this.now * 5) * 0.9; }
+    else if (f.stam < 25) { mz = dist < 3.2 ? -0.6 : 0; mx = this.strafe * 0.4; }
     else if (guardNow || (this.def && th)) { mz = dist < 1.6 ? -0.4 : 0; mx = this.strafe * 0.3; }
     else if (this.retreatT > 0 && dist < pr + 1.0) { mz = -0.9; mx = this.strafe * 0.5; }
     else if (pressure && dist > rch + BODY_R - 0.1) { mz = 1; mx = this.strafe * 0.2; }
