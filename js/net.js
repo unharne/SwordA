@@ -8,11 +8,11 @@ const QI = v => Math.round(v * 1000) / 1000;
 class Net {
   constructor(game, hooks) {
     this.game = game; this.h = hooks || {}; this.ws = null; this.state = 'off'; this.code = ''; this.side = 0; this.rtt = 80;
-    this.live = Net.newLive(); this.active = false; this.menuOpen = false; this.reset();
+    this.live = Net.newLive(); this.rtts = []; this.bump = 0; this.lastStall = 0; this.active = false; this.menuOpen = false; this.reset();
   }
   static newLive() { return { mx: 0, mz: 0, atk: false, grd: false, aim: [0, 0], gaim: [0, 1], stance: -1, grip: false, dodge: false, kick: false }; }
   reset() {
-    this.tick = 0; this.sent = -1; this.D = 5; this.inp = [new Map(), new Map()]; this.acc = 0; this.stall = 0; this.stallWin = 0;
+    this.tick = 0; this.sent = -1; this.D = 4; this.inp = [new Map(), new Map()]; this.acc = 0; this.stall = 0; this.stallWin = 0;
     this.myH = new Map(); this.peerH = new Map(); this.snapAt = 0; this.pendingSnap = null; this.lastResync = -9; this.resyncs = 0;
     this.hlog = {}; this.holdAt = -1; this.cfg = null; this.rm = [false, false]; this.ended = false;
   }
@@ -23,7 +23,7 @@ class Net {
       let ws; try { ws = new WebSocket(url); } catch (e) { this.state = 'off'; return reject(new Error('Неверный адрес сервера')); }
       this.ws = ws;
       const to = setTimeout(() => { if (!done) { done = true; try { ws.close(); } catch (e) {} this.state = 'off'; reject(new Error('Сервер не отвечает (бесплатный Render просыпается до минуты — попробуйте ещё раз)')); } }, 70000);
-      ws.onopen = () => { if (done) return; done = true; clearTimeout(to); this.state = 'idle'; this.pingT = setInterval(() => this.sendPing(), 2000); this.sendPing(); resolve(); };
+      ws.onopen = () => { if (done) return; done = true; clearTimeout(to); this.state = 'idle'; this.pingT = setInterval(() => this.sendPing(), 1000); this.sendPing(); resolve(); };
       ws.onerror = () => { if (!done) { done = true; clearTimeout(to); this.state = 'off'; reject(new Error('Не удалось подключиться к серверу')); } };
       ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch (x) { return; } this.onServer(m); };
       ws.onclose = () => { clearInterval(this.pingT); const was = this.state; this.state = 'off'; this.ws = null; if (!done) { done = true; clearTimeout(to); reject(new Error('Соединение закрыто')); } else this.h.onClosed && this.h.onClosed(was); };
@@ -43,21 +43,23 @@ class Net {
       case 'created': this.code = m.code; this.h.onCreated && this.h.onCreated(m.code); break;
       case 'queued': this.h.onQueued && this.h.onQueued(); break;
       case 'err': this.state = 'idle'; this.h.onError && this.h.onError(m.msg); break;
-      case 'pong': { const r = performance.now() - m.c; this.rtt = this.rtt * 0.6 + r * 0.4; this.adaptDelay(); break; }
+      case 'pong': { const r = performance.now() - m.c; this.rtts.push(r); if (this.rtts.length > 10) this.rtts.shift(); this.rtt = this.rtt * 0.6 + r * 0.4; this.adaptDelay(); break; }
       case 'matched': this.side = m.side; this.code = m.code; this.state = 'matched'; this.reset(); this.h.onMatched && this.h.onMatched(m.side, m.code); break;
       case 'opp_left': if (this.active || this.state === 'matched') { this.active = false; this.state = 'idle'; this.h.onOppLeft && this.h.onOppLeft(); } break;
       case 'rel': this.onRel(m.d || {}); break;
     }
   }
   adaptDelay() {
-    // задержка ввода: чуть больше, чем дорога до соперника, чтобы симуляция не ждала пакеты
-    const want = Math.max(3, Math.min(14, Math.ceil(this.rtt / (TICK * 1000)) + 2 + (this.stallWin > 120 ? 1 : 0)));
-    this.D = want; this.stallWin = 0;
+    // Ввод должен дойти до соперника за ОДИН путь (≈ RTT/2) + запас на разброс. Раньше брали полный RTT — это вдвое дольше нужного.
+    const a = this.rtts, mn = Math.min(...a), mx = Math.max(...a), one = mn / 2 + (mx - mn) * 0.4;
+    if (this.bump > 0 && performance.now() - this.lastStall > 15000) { this.bump--; this.lastStall = performance.now(); }
+    const want = Math.max(2, Math.min(14, Math.ceil(one / (TICK * 1000)) + 1 + this.bump));
+    if (want > this.D) this.D = want; else if (want < this.D) this.D--;       // растёт сразу, снижается плавно
   }
   // ---------- сообщения между игроками ----------
   onRel(d) {
     switch (d.k) {
-      case 'g': if (this.side === 0) this.hostStart(d); break;                      // гость сообщил выбранный меч → хозяин задаёт условия боя
+      case 'g': if (this.side === 0) { if (this.hostInfo) this.hostStart(d); else this.pendG = d; } break;                      // гость сообщил выбранный меч → хозяин задаёт условия боя
       case 'cfg': if (this.side === 1) this.startMatch(d.cfg); break;
       case 'i': for (const [t, v] of d.a) this.inp[1 - this.side].set(t, this.unpack(v)); break;
       case 'h': this.peerH.set(d.t, d.h); this.checkHash(d.t); break;
@@ -71,7 +73,7 @@ class Net {
   begin(sword, map, armor) {      // вызывается после 'matched'
     this.myCfg = { sword, map, armor };
     if (this.side === 1) this.rel({ k: 'g', sword });
-    else this.hostInfo = this.myCfg;
+    else { this.hostInfo = this.myCfg; if (this.pendG) { const g = this.pendG; this.pendG = null; this.hostStart(g); } }
   }
   hostStart(g) {
     const c = this.hostInfo, cfg = { map: c.map, armor: c.armor, swords: [c.sword, g.sword], seed: (Math.random() * 4294967295) >>> 0 };
@@ -107,7 +109,7 @@ class Net {
       while (this.sent < this.tick + this.D) { const s = this.sample(); this.sent++; this.inp[me].set(this.sent, s); out.push([this.sent, this.pack(s)]); }
       if (out.length) { this.rel({ k: 'i', a: out }); out = []; }
       const t = this.tick, a = this.inp[0].get(t), b = this.inp[1].get(t);
-      if (!a || !b) { this.stall += dt; this.stallWin += dt * 1000; break; }
+      if (!a || !b) { if (this.stall === 0 && performance.now() - this.lastStall > 1500) { this.bump = Math.min(5, this.bump + 1); this.lastStall = performance.now(); this.D = Math.min(14, this.D + 1); } this.stall += dt; break; }
       if (this.holdAt === t && !(this.pendingSnap && this.pendingSnap.t === t)) { this.stall += dt; break; }
       this.stall = 0;
       // снимки для пересинхронизации

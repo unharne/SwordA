@@ -126,12 +126,12 @@
     document.exitPointerLock && document.exitPointerLock(); return true;
   };
   const acts = {
-    camp: () => { prevScreen = 'menu'; renderCamp(); ui.show('camp'); }, campGo: () => { if (S.camp >= CAMPAIGN.length) S.camp = 0; pickSword('camp', 'camp'); }, swGo: () => begin(pendingMode), swBack: () => ui.show(swBack),
+    camp: () => { prevScreen = 'menu'; renderCamp(); ui.show('camp'); }, campGo: () => { if (S.camp >= CAMPAIGN.length) S.camp = 0; begin('camp'); }, swBack: () => ui.show('menu'), inv: () => { renderSwords(); ui.show('swords'); },
     campReset: () => { S.camp = 0; save(); renderCamp(); },
-    duel: () => { prevScreen = 'menu'; ui.show('duelSetup'); }, train: () => pickSword('train', 'menu'),
+    duel: () => { prevScreen = 'menu'; ui.show('duelSetup'); }, train: () => begin('train'),
     settings: () => { prevScreen = 'menu'; ui.show('settings'); }, help: () => { prevScreen = 'menu'; ui.show('help'); },
     help2: () => { prevScreen = 'pause'; ui.show('help'); },
-    back: () => ui.show(prevScreen), startDuel: () => pickSword('duel', 'duelSetup'), resume, quit, restart: () => { if (lastMode === 'pvp') { net.askRematch(); $('overS').textContent = 'Ждём согласия соперника…'; } else begin(lastMode); },
+    back: () => ui.show(prevScreen), startDuel: () => begin('duel'), resume, quit, restart: () => { if (lastMode === 'pvp') { net.askRematch(); $('overS').textContent = 'Ждём согласия соперника…'; } else begin(lastMode); },
     online: () => { prevScreen = 'menu'; $('olUrl').value = S.server || window.SWORDA_SERVER || ''; olSay(''); ui.show('online'); },
     olBack: () => { net.leave(); net.close(); ui.show('menu'); },
     olQuick: () => olGo(() => { olSay('Ищем соперника…'); net.quick(); }),
@@ -204,6 +204,9 @@
     } catch (e) { fail(e); return; }
     requestAnimationFrame(frame);
   }
+  // вкладка в фоне: rAF встаёт, а онлайн-бой не должен тормозить соперника — крутим сеть по таймеру
+  let bgLast = performance.now();
+  setInterval(() => { const n = performance.now(), dt = Math.min(0.25, (n - bgLast) / 1000); bgLast = n; if (document.hidden && playing && pvp() && game.player) { try { net.frame(dt); } catch (e) {} } }, 50);
   ui.show('menu'); requestAnimationFrame(frame);
   window.__net = net; window.__game = game; window.__S = S;
 })();

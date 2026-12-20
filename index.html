@@ -60,10 +60,11 @@
     <nav class="codex" id="mainBtns">
       <button class="mi" data-act="camp"><i class="num">0</i><span><b>Прохождение</b><small>восемь поединков, финал — Тёмный лорд</small></span></button>
       <button class="mi" data-act="duel"><i class="num">I</i><span><b>Дуэль</b><small>до двух побед против ИИ</small></span></button>
-      <button class="mi" data-act="online"><i class="num">♞</i><span><b>Онлайн-дуэль</b><small>поединок с живым соперником</small></span></button>
-      <button class="mi" data-act="train"><i class="num">II</i><span><b>Тренировка</b><small>соломенная мишень и журнал ударов</small></span></button>
-      <button class="mi" data-act="settings"><i class="num">III</i><span><b>Настройки</b><small>управление мышью, звук, картинка</small></span></button>
-      <button class="mi" data-act="help"><i class="num">IV</i><span><b>Управление</b><small>клавиши, стойки, приёмы</small></span></button>
+      <button class="mi" data-act="online"><i class="num">II</i><span><b>Онлайн-дуэль</b><small>поединок с живым соперником</small></span></button>
+      <button class="mi" data-act="train"><i class="num">III</i><span><b>Тренировка</b><small>соломенная мишень и журнал ударов</small></span></button>
+      <button class="mi" data-act="inv"><i class="num">IV</i><span><b>Инвентарь</b><small>мечи и скины клинков</small></span></button>
+      <button class="mi" data-act="settings"><i class="num">V</i><span><b>Настройки</b><small>управление мышью, звук, картинка</small></span></button>
+      <button class="mi" data-act="help"><i class="num">VI</i><span><b>Управление</b><small>клавиши, стойки, приёмы</small></span></button>
     </nav>
       </div>
   <aside class="mRight">
@@ -85,12 +86,13 @@
 
 <div id="swords" class="screen hidden">
   <div class="frame setBox swBox">
-    <h2>Выбор меча</h2>
+    <h2>Инвентарь</h2>
+    <div class="invTab"><b>Мечи и скины</b><small>выбранный меч виден и вам, и сопернику в онлайн-дуэли</small></div>
     <div class="swWrap">
       <div id="swList" class="swList"></div>
       <div class="swView"><canvas id="swCv" width="120" height="120"></canvas><div id="swName" class="swName"></div><div id="swFx" class="swFx"></div><div id="swDesc" class="swDesc"></div></div>
     </div>
-    <div class="row btns"><button class="btn big" data-act="swGo">В бой</button><button class="btn" data-act="swBack">Назад</button></div>
+    <div class="row btns"><button class="btn big" data-act="swBack">Готово</button></div>
   </div>
 </div>
 
