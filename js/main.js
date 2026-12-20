@@ -7,7 +7,7 @@
   let R, snd, ui, game;
   try { R = new Renderer($('view')); snd = new Sound(); ui = new UI(); game = new Game(R, snd, ui); ui.game = game; ui.show('menu'); } catch (e) { fail(e); return; }
 
-  const S = { sens: 1, vol: 0.8, music: 1, hints: 1, ctl: 1, res: 240, diff: 1, pArmor: 1, eArmor: 1, map: 0, camp: 0, sword: 0 };
+  const S = { aim: 0.55, sens: 1, vol: 0.8, music: 1, hints: 1, ctl: 1, res: 240, diff: 1, pArmor: 1, eArmor: 1, map: 0, camp: 0, sword: 0 };
   try { Object.assign(S, JSON.parse(localStorage.getItem('sworda') || '{}')); } catch (e) {}
   const save = () => { try { localStorage.setItem('sworda', JSON.stringify(S)); } catch (e) {} };
   const keys = {}; let playing = false, lastMode = 'duel', menuOpen = false;
@@ -26,7 +26,7 @@
   const em = $('embers'); for (let i = 0; i < 26; i++) { const d = document.createElement('i'); d.style.cssText = `left:${Math.random() * 100}%;animation-duration:${7 + Math.random() * 9}s;animation-delay:${-Math.random() * 14}s;width:${2 + Math.random() * 3}px;height:${2 + Math.random() * 3}px`; em.appendChild(d); }
 
   function applySettings() {
-    $('sSens').value = S.sens; $('sSensV').textContent = S.sens.toFixed(1); $('sVol').value = S.vol; $('sVolV').textContent = Math.round(S.vol * 100) + '%';
+    $('sAim').value = S.aim; $('sAimV').textContent = Math.round(S.aim * 100) + '%'; $('sSens').value = S.sens; $('sSensV').textContent = S.sens.toFixed(1); $('sVol').value = S.vol; $('sVolV').textContent = Math.round(S.vol * 100) + '%';
     snd.setVolume(S.vol); snd.setMusic(!!S.music); game.opts.hints = !!S.hints; R.lineH = S.res; R.resize();
     if (!MAPS[S.map]) S.map = 0; if (!DIFFS[S.diff]) S.diff = 1;
     $('hud').classList.toggle('noctl', !S.ctl);
@@ -39,6 +39,7 @@
   for (const seg of document.querySelectorAll('.seg')) seg.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return; S[seg.dataset.key] = +b.dataset.v; save(); snd.init(); snd.play('ui'); applySettings();
   });
+  $('sAim').oninput = e => { S.aim = +e.target.value; save(); applySettings(); };
   $('sSens').oninput = e => { S.sens = +e.target.value; save(); applySettings(); };
   $('sVol').oninput = e => { S.vol = +e.target.value; save(); applySettings(); };
 
@@ -129,8 +130,8 @@
     camp: () => { prevScreen = 'menu'; renderCamp(); ui.show('camp'); }, campGo: () => { if (S.camp >= CAMPAIGN.length) S.camp = 0; begin('camp'); }, swBack: () => ui.show('menu'), inv: () => { renderSwords(); ui.show('swords'); },
     campReset: () => { S.camp = 0; save(); renderCamp(); },
     duel: () => { prevScreen = 'menu'; ui.show('duelSetup'); }, train: () => begin('train'),
-    settings: () => { prevScreen = 'menu'; ui.show('settings'); }, help: () => { prevScreen = 'menu'; ui.show('help'); },
-    help2: () => { prevScreen = 'pause'; ui.show('help'); },
+    settings: () => { prevScreen = 'menu'; ui.show('settings'); }, 
+    settings2: () => { prevScreen = 'pause'; ui.show('settings'); },
     back: () => ui.show(prevScreen), startDuel: () => begin('duel'), resume, quit, restart: () => { if (lastMode === 'pvp') { net.askRematch(); $('overS').textContent = 'Ждём согласия соперника…'; } else begin(lastMode); },
     online: () => { prevScreen = 'menu'; $('olUrl').value = S.server || window.SWORDA_SERVER || ''; olSay(''); ui.show('online'); },
     olBack: () => { net.leave(); net.close(); ui.show('menu'); },
@@ -153,7 +154,7 @@
   });
   document.addEventListener('mouseup', e => { if (!playing) return; const I = LIVE(); if (e.button === 0) I.atk = false; else if (e.button === 2) I.grd = false; });
   document.addEventListener('mousemove', e => {
-    if (blocked()) return; const I = LIVE(), k = 0.0075 * S.sens, dx = e.movementX * k, dy = -e.movementY * k;
+    if (blocked()) return; const I = LIVE(), k = 0.0075 * S.sens * S.aim, dx = e.movementX * k, dy = -e.movementY * k;
     const add = (v, nx, ny) => { let x = v[0] + nx, y = v[1] + ny; const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; } return [x, y]; };
     if (I.atk) I.aim = add(I.aim, dx, dy);
     if (I.grd) I.gaim = add(I.gaim, dx, dy);
@@ -185,7 +186,7 @@
     R.begin([Math.cos(t * 0.1) * 6, 2.6, Math.sin(t * 0.1) * 6], [0, 1.9, 0], 1.0, t); w.draw(R); if (w.amb.length) R.drawParticles(w.amb);
   }
   // ---------- цикл ----------
-  let last = performance.now();
+  let last = performance.now(), fps = 0, fpsN = 0, fpsT = 0;
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (!$('swords').classList.contains('hidden')) swPrevw.tick(dt);
@@ -196,7 +197,7 @@
           I.mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
           I.mz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
         }
-        if (pvp()) { net.frame(dt); $('netPing').textContent = net.ping + ' мс'; if (net.stall < 0.3) $('netBar').classList.remove('stall'); }
+        if (pvp()) { net.frame(dt); fpsN++; if (now - fpsT > 1000) { fps = fpsN; fpsN = 0; fpsT = now; } $('netPing').textContent = net.ping + ' мс · ' + fps + ' fps'; if (net.stall < 0.3) $('netBar').classList.remove('stall'); }
         else { const sub = Math.min(3, Math.ceil(dt / 0.034)); for (let k = 0; k < sub; k++) game.update(dt / sub); }   // при просадках FPS шаги делятся — меньше проскоков и артефактов
         ui.update(game);
       }

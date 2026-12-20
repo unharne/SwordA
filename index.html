@@ -64,7 +64,6 @@
       <button class="mi" data-act="train"><i class="num">III</i><span><b>Тренировка</b><small>соломенная мишень и журнал ударов</small></span></button>
       <button class="mi" data-act="inv"><i class="num">IV</i><span><b>Инвентарь</b><small>мечи и скины клинков</small></span></button>
       <button class="mi" data-act="settings"><i class="num">V</i><span><b>Настройки</b><small>управление мышью, звук, картинка</small></span></button>
-      <button class="mi" data-act="help"><i class="num">VI</i><span><b>Управление</b><small>клавиши, стойки, приёмы</small></span></button>
     </nav>
       </div>
   <aside class="mRight">
@@ -99,6 +98,7 @@
 <div id="settings" class="screen hidden">
   <div class="frame setBox">
     <h2>Настройки</h2>
+    <div class="row"><label>Скорость выбора удара и защиты</label><input type="range" id="sAim" min="0.2" max="1.5" step="0.05" value="0.55"><span id="sAimV">55%</span></div>
     <div class="row"><label>Чувствительность мыши</label><input type="range" id="sSens" min="0.4" max="2.5" step="0.05" value="1"><span id="sSensV">1.0</span></div>
     <div class="row"><label>Громкость</label><input type="range" id="sVol" min="0" max="1" step="0.05" value="0.8"><span id="sVolV">80%</span></div>
     <div class="row"><label>Музыка</label><div class="seg" data-key="music"><button data-v="1" class="on">Вкл</button><button data-v="0">Выкл</button></div></div>
@@ -159,7 +159,7 @@
     <div class="menuBox flat">
       <button class="btn" data-act="resume">Продолжить</button>
       <button class="btn" data-act="restart" id="pauseRestart">Заново</button>
-      <button class="btn" data-act="help2">Управление</button>
+      <button class="btn" data-act="settings2">Настройки</button>
       <button class="btn" data-act="quit">В главное меню</button>
     </div>
   </div>

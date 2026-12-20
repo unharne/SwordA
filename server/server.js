@@ -6,7 +6,7 @@ const http = require('http'), crypto = require('crypto');
 const PORT = process.env.PORT || 8080;
 const ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);   // например: https://sworda.vercel.app
 const GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11', CODE_CH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-const MAX_PAYLOAD = 16 * 1024, MAX_REL = 4096;
+const MAX_PAYLOAD = 256 * 1024, MAX_REL = 128 * 1024;   // снимок состояния для пересинхронизации бывает крупным
 
 const rooms = new Map();     // код -> { a, b }
 let queue = null;            // ожидающий быстрого поиска
@@ -55,7 +55,7 @@ class Sock {
   }
   onMessage(txt) {
     const now = Date.now(); if (now - this.winStart > 1000) { this.winStart = now; this.msgs = 0; }
-    if (++this.msgs > 400) return this.close();          // защита от флуда
+    if (++this.msgs > 2500) return this.close();         // защита от флуда (обычный игрок шлёт ~70 сообщений/с)
     let m; try { m = JSON.parse(txt); } catch (e) { return; }
     if (!m || typeof m.t !== 'string') return;
     handle(this, m);

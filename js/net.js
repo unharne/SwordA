@@ -53,7 +53,7 @@ class Net {
     // Ввод должен дойти до соперника за ОДИН путь (≈ RTT/2) + запас на разброс. Раньше брали полный RTT — это вдвое дольше нужного.
     const a = this.rtts, mn = Math.min(...a), mx = Math.max(...a), one = mn / 2 + (mx - mn) * 0.4;
     if (this.bump > 0 && performance.now() - this.lastStall > 15000) { this.bump--; this.lastStall = performance.now(); }
-    const want = Math.max(2, Math.min(14, Math.ceil(one / (TICK * 1000)) + 1 + this.bump));
+    const want = Math.max(2, Math.min(14, Math.ceil(one / (TICK * 1000)) + 2 + this.bump));
     if (want > this.D) this.D = want; else if (want < this.D) this.D--;       // растёт сразу, снижается плавно
   }
   // ---------- сообщения между игроками ----------
@@ -102,15 +102,15 @@ class Net {
   // ---------- главный шаг: вызывается каждый кадр ----------
   frame(dt) {
     const g = this.game; if (!this.active || !g.player || g.paused) return;
-    this.acc = Math.min(0.25, this.acc + dt); let steps = 0, out = [];
+    this.acc = Math.min(0.12, this.acc + dt); let steps = 0, out = [];
     const me = this.side, op = 1 - me;
-    while (this.acc >= TICK && steps < 8) {
+    while (this.acc >= TICK * 0.93 && steps < 6) {     // допуск 7% убирает «дребезг» 0/2 тика на кадр при vsync
       // отправляем свой ввод на D тиков вперёд
       while (this.sent < this.tick + this.D) { const s = this.sample(); this.sent++; this.inp[me].set(this.sent, s); out.push([this.sent, this.pack(s)]); }
       if (out.length) { this.rel({ k: 'i', a: out }); out = []; }
       const t = this.tick, a = this.inp[0].get(t), b = this.inp[1].get(t);
-      if (!a || !b) { if (this.stall === 0 && performance.now() - this.lastStall > 1500) { this.bump = Math.min(5, this.bump + 1); this.lastStall = performance.now(); this.D = Math.min(14, this.D + 1); } this.stall += dt; break; }
-      if (this.holdAt === t && !(this.pendingSnap && this.pendingSnap.t === t)) { this.stall += dt; break; }
+      if (!a || !b) { if (this.stall === 0 && performance.now() - this.lastStall > 1500) { this.bump = Math.min(5, this.bump + 1); this.lastStall = performance.now(); this.D = Math.min(14, this.D + 1); } this.stall += dt; this.acc = Math.min(this.acc, TICK * 2); break; }   // без рывка-«догонялки» после ожидания
+      if (this.holdAt === t && !(this.pendingSnap && this.pendingSnap.t === t)) { this.holdMs = (this.holdMs || 0) + dt; if (this.holdMs > 3) { this.holdAt = -1; this.holdMs = 0; } else { this.stall += dt; this.acc = Math.min(this.acc, TICK * 2); break; } }
       this.stall = 0;
       // снимки для пересинхронизации
       if (this.side === 0 && this.snapAt && t >= this.snapAt) { this.snapAt = 0; this.rel({ k: 'snap', t, s: g.snapshot() }); }
