@@ -8,7 +8,7 @@ const QI = v => Math.round(v * 1000) / 1000;
 class Net {
   constructor(game, hooks) {
     this.game = game; this.h = hooks || {}; this.ws = null; this.state = 'off'; this.code = ''; this.side = 0; this.rtt = 80;
-    this.live = Net.newLive(); this.rtts = []; this.bump = 0; this.lastStall = 0; this.active = false; this.menuOpen = false; this.reset();
+    this.live = Net.newLive(); this.rtts = []; this.stN = 0; this.tps = 0; this.tpsN = 0; this.tpsT = 0; this.stallsPS = 0; this.bump = 0; this.lastStall = 0; this.active = false; this.menuOpen = false; this.reset();
   }
   static newLive() { return { mx: 0, mz: 0, atk: false, grd: false, aim: [0, 0], gaim: [0, 1], stance: -1, grip: false, dodge: false, kick: false }; }
   reset() {
@@ -102,25 +102,26 @@ class Net {
   // ---------- главный шаг: вызывается каждый кадр ----------
   frame(dt) {
     const g = this.game; if (!this.active || !g.player || g.paused) return;
-    this.acc = Math.min(0.12, this.acc + dt); let steps = 0, out = [];
+    this.acc = Math.min(0.2, this.acc + dt); let steps = 0, out = [];
     const me = this.side, op = 1 - me;
-    while (this.acc >= TICK * 0.93 && steps < 6) {     // допуск 7% убирает «дребезг» 0/2 тика на кадр при vsync
+    while (this.acc >= TICK * 0.93 && steps < 5) {     // допуск 7% убирает «дребезг» 0/2 тика на кадр при vsync
       // отправляем свой ввод на D тиков вперёд
       while (this.sent < this.tick + this.D) { const s = this.sample(); this.sent++; this.inp[me].set(this.sent, s); out.push([this.sent, this.pack(s)]); }
       if (out.length) { this.rel({ k: 'i', a: out }); out = []; }
       const t = this.tick, a = this.inp[0].get(t), b = this.inp[1].get(t);
-      if (!a || !b) { if (this.stall === 0 && performance.now() - this.lastStall > 1500) { this.bump = Math.min(5, this.bump + 1); this.lastStall = performance.now(); this.D = Math.min(14, this.D + 1); } this.stall += dt; this.acc = Math.min(this.acc, TICK * 2); break; }   // без рывка-«догонялки» после ожидания
+      if (!a || !b) { if (this.stall === 0) { this.stN++; const n = performance.now(); if (n - this.lastStall > 3000 && this.stN >= 3) { this.bump = Math.min(4, this.bump + 1); this.lastStall = n; this.stN = 0; this.D = Math.min(14, this.D + 1); } else if (n - this.lastStall > 3000) { this.stN = 0; } } this.stall += dt; break; }   // потерянное на ожидании время потом нагоняется (до 5 тиков за кадр), иначе игра идёт «в замедлении»
       if (this.holdAt === t && !(this.pendingSnap && this.pendingSnap.t === t)) { this.holdMs = (this.holdMs || 0) + dt; if (this.holdMs > 3) { this.holdAt = -1; this.holdMs = 0; } else { this.stall += dt; this.acc = Math.min(this.acc, TICK * 2); break; } }
       this.stall = 0;
       // снимки для пересинхронизации
       if (this.side === 0 && this.snapAt && t >= this.snapAt) { this.snapAt = 0; this.rel({ k: 'snap', t, s: g.snapshot() }); }
       if (this.pendingSnap && this.pendingSnap.t === t) { this.holdAt = -1; g.applySnapshot(this.pendingSnap.s); this.pendingSnap = null; this.myH.clear(); this.peerH.clear(); }
       else if (this.pendingSnap && this.pendingSnap.t < t) this.pendingSnap = null;
-      g.netStep(a, b); this.inp[0].delete(t - 2); this.inp[1].delete(t - 2);
+      this.tpsN++; g.netStep(a, b); this.inp[0].delete(t - 2); this.inp[1].delete(t - 2);
       this.tick++; this.acc -= TICK; steps++;
       if (this.tick % 60 === 0) { const h = g.stateHash(); this.myH.set(this.tick, h); this.hlog[this.tick] = h; this.rel({ k: 'h', t: this.tick, h }); this.checkHash(this.tick); }
       if (g.paused) { this.active = false; this.ended = true; break; }      // матч завершён (у обоих одновременно)
     }
+    const nw = performance.now(); if (nw - this.tpsT > 1000) { this.tps = this.tpsN; this.tpsN = 0; this.tpsT = nw; }
     if (this.stall > 3) this.h.onStall && this.h.onStall(this.stall);
   }
   checkHash(t) {

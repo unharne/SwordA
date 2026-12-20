@@ -186,10 +186,11 @@
     R.begin([Math.cos(t * 0.1) * 6, 2.6, Math.sin(t * 0.1) * 6], [0, 1.9, 0], 1.0, t); w.draw(R); if (w.amb.length) R.drawParticles(w.amb);
   }
   // ---------- цикл ----------
-  let last = performance.now(), fps = 0, fpsN = 0, fpsT = 0;
+  let lastDraw = 0, last = performance.now(), fps = 0, fpsN = 0, fpsT = 0;
   function frame(now) {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
     if (!$('swords').classList.contains('hidden')) swPrevw.tick(dt);
+    let drawNow = false;
     try {
       if (playing && game.player) {
         if (!game.paused) {
@@ -197,11 +198,11 @@
           I.mx = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0);
           I.mz = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0);
         }
-        if (pvp()) { net.frame(dt); fpsN++; if (now - fpsT > 1000) { fps = fpsN; fpsN = 0; fpsT = now; } $('netPing').textContent = net.ping + ' мс · ' + fps + ' fps'; if (net.stall < 0.3) $('netBar').classList.remove('stall'); }
+        if (pvp()) { net.frame(dt); fpsN++; if (now - fpsT > 1000) { fps = fpsN; fpsN = 0; fpsT = now; } $('netPing').textContent = net.ping + ' мс · ' + fps + ' fps · ' + net.tps + ' т/с · D' + net.D; if (net.stall < 0.3) $('netBar').classList.remove('stall'); }
         else { const sub = Math.min(3, Math.ceil(dt / 0.034)); for (let k = 0; k < sub; k++) game.update(dt / sub); }   // при просадках FPS шаги делятся — меньше проскоков и артефактов
-        ui.update(game);
+        if (!pvp() || now - lastDraw >= 13) { ui.update(game); drawNow = true; }   // онлайн: рисуем не чаще ~70 раз/с — на мониторах 144–240 Гц это снимает лишнюю нагрузку
       }
-      if (game.player) game.render();   // в меню 3D не рисуем: фон закрыт дымом
+      if (game.player && (drawNow || !playing || !pvp())) { game.render(); if (drawNow) lastDraw = now; }   // в меню 3D не рисуем: фон закрыт дымом
     } catch (e) { fail(e); return; }
     requestAnimationFrame(frame);
   }
