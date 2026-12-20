@@ -303,3 +303,26 @@ input[type=range]{accent-color:#c8281c}
 .campBox .row.btns{flex-wrap:nowrap;gap:4px}.campBox .btn{padding:4px 12px;font-size:26px}.campBox .btn.big{font-size:30px}
 .mi{padding:0 26px!important}.logo{margin-bottom:10px}.mRight{margin-top:16px}
 .mi{padding:5px 26px!important}.mi b{font-size:44px}
+
+/* выбор меча */
+.swBox{min-width:min(720px,94vw)}
+.swWrap{display:flex;gap:26px;align-items:flex-start;justify-content:center;margin:8px 0 6px}
+.swList{display:grid;grid-template-columns:repeat(3,72px);gap:10px}
+.swList button{width:72px;height:72px;padding:6px;background:#0a0404;border:2px solid #3a2a26;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.swList button:hover{border-color:#7a5a4a}
+.swList button.on{border-color:#c8281c;background:#160606}
+.swView{width:250px;text-align:center}
+#swCv{width:240px;height:240px;image-rendering:pixelated;border:2px solid #3a2a26;background:#050202;display:block;margin:0 auto 10px}
+.swName{font-family:var(--ui);font-size:30px;color:#d9c9a8;letter-spacing:.12em;text-transform:uppercase}
+.swFx{font-family:var(--ui);font-size:15px;color:#c8281c;letter-spacing:.2em;margin:4px 0 8px;text-transform:uppercase}
+.swDesc{font-family:var(--txt);font-size:14px;color:#a89a84;line-height:1.35}
+
+/* онлайн */
+.olRow{display:flex;align-items:center;gap:12px;margin:10px 0;font-family:var(--ui);color:var(--dim);letter-spacing:.12em;text-transform:uppercase;font-size:18px}
+.olRow input{flex:1;min-width:0;background:#0c0505;border:2px solid #3a1410;color:var(--ink);font-family:var(--txt);font-size:18px;padding:6px 10px;outline:0;letter-spacing:.06em}
+.olRow input:focus{border-color:var(--blood2)}
+#olCode{text-transform:uppercase;text-align:center;letter-spacing:.4em;max-width:130px;flex:none}
+.btn.sm{font-size:22px;padding:2px 14px}
+.olStatus{min-height:1.6em;color:#b3a88f}.olStatus.bad{color:#c23a2c}
+#netBar{position:absolute;bottom:8px;right:12px;font-family:var(--txt);font-size:14px;color:#8a7f6a;display:flex;gap:14px;text-shadow:0 2px 0 #000}
+#netWait{color:#c23a2c;display:none}#netBar.stall #netWait{display:inline}

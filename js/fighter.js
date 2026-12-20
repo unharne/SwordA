@@ -19,7 +19,7 @@ class Fighter {
   constructor(o) {
     this.name = o.name || 'Боец'; this.isPlayer = !!o.isPlayer; this.isDummy = false;
     this.pos = o.pos.slice(); this.yaw = o.yaw || 0; this.armor = o.armor ?? 1; this.color = o.color || [0.2, 0.3, 0.6];
-    this.skin = o.skin || [0.72, 0.55, 0.45]; this.look = o.look || null;
+    this.skin = o.skin || [0.72, 0.55, 0.45]; this.look = o.look || null; this.sword = o.sword || null;
     this.maxHp = o.maxHp || 100; this.lord = !!o.lord; this.dmgMul = this.lord ? 1.2 : 1;
     this.reset();
   }
@@ -77,7 +77,7 @@ class Fighter {
   startStrike() {
     const a = this.atk, g = this.grp, s = this.stc, thrust = a.thrust;
     if (thrust && this.thrustCd > 0) { this.atkLock = true; this.enter('idle'); return; }   // укол ещё не готов — замах отменяется без затрат
-    if (thrust) this.thrustCd = this.game && this.game.player === this ? 2.8 : 1.4;
+    if (thrust) this.thrustCd = (this.game && this.game.player === this) || this.human ? 2.8 : 1.4;
     const over = this.wt - this.windMin();
     const power = clamp(0.74 + 0.48 * clamp(over / 0.5, 0, 1), 0.74, 1.22);
     const kind = thrust ? g.thrustKind : g.cutKind;

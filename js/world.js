@@ -119,7 +119,7 @@ class World {
       const f = d.ember ? 0.8 + 0.25 * Math.sin(t * 2.1) : 0.82 + 0.14 * Math.sin(t * 11 + d.ph * 3) + 0.08 * Math.sin(t * 23.7 + d.ph);
       out.push({ pos: d.pos, col: [d.col[0] * f, d.col[1] * f, d.col[2] * f], rad: d.rad });
     }
-    if (flash && flash.v > 0.01) out.push({ pos: flash.pos, col: [2.2 * flash.v, 1.5 * flash.v, 0.8 * flash.v], rad: 7 });
+    if (flash && flash.v > 0.01) { const c = flash.col || [2.2, 1.5, 0.8]; out.push({ pos: flash.pos, col: [c[0] * flash.v, c[1] * flash.v, c[2] * flash.v], rad: 7 }); }
     return out;
   }
   draw(r) {

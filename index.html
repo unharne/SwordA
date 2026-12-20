@@ -35,6 +35,7 @@
   </div>
   <div id="pips"></div>
   <div id="banner"></div>
+  <div id="netBar" class="hidden"><span id="netPing"></span><span id="netWait">ожидание соперника…</span></div>
   <div id="popups"></div>
   <div id="cross"></div>
   <div id="wheelBox"><canvas id="wheel" width="150" height="150"></canvas></div>
@@ -59,6 +60,7 @@
     <nav class="codex" id="mainBtns">
       <button class="mi" data-act="camp"><i class="num">0</i><span><b>Прохождение</b><small>восемь поединков, финал — Тёмный лорд</small></span></button>
       <button class="mi" data-act="duel"><i class="num">I</i><span><b>Дуэль</b><small>до двух побед против ИИ</small></span></button>
+      <button class="mi" data-act="online"><i class="num">♞</i><span><b>Онлайн-дуэль</b><small>поединок с живым соперником</small></span></button>
       <button class="mi" data-act="train"><i class="num">II</i><span><b>Тренировка</b><small>соломенная мишень и журнал ударов</small></span></button>
       <button class="mi" data-act="settings"><i class="num">III</i><span><b>Настройки</b><small>управление мышью, звук, картинка</small></span></button>
       <button class="mi" data-act="help"><i class="num">IV</i><span><b>Управление</b><small>клавиши, стойки, приёмы</small></span></button>
@@ -78,6 +80,17 @@
     <div class="row" id="eArmorRow"><label title="Доспех врага"><span data-ic="foe" data-sz="28"></span><span data-ic="arm2" data-sz="22"></span></label><div class="seg ics" data-key="eArmor"><button data-v="0" data-ic="arm0" data-sz="40" title="Ткань"></button><button data-v="1" class="on" data-ic="arm1" data-sz="40" title="Кольчуга"></button><button data-v="2" data-ic="arm2" data-sz="40" title="Латы"></button></div></div>
     <div class="row"><label title="Ваш доспех"><span data-ic="you" data-sz="28"></span><span data-ic="arm2" data-sz="22"></span></label><div class="seg ics" data-key="pArmor"><button data-v="0" data-ic="arm0" data-sz="40" title="Ткань"></button><button data-v="1" class="on" data-ic="arm1" data-sz="40" title="Кольчуга"></button><button data-v="2" data-ic="arm2" data-sz="40" title="Латы"></button></div></div>
     <div class="row btns"><button class="btn big" data-act="startDuel">В бой</button><button class="btn" data-act="back">Назад</button></div>
+  </div>
+</div>
+
+<div id="swords" class="screen hidden">
+  <div class="frame setBox swBox">
+    <h2>Выбор меча</h2>
+    <div class="swWrap">
+      <div id="swList" class="swList"></div>
+      <div class="swView"><canvas id="swCv" width="120" height="120"></canvas><div id="swName" class="swName"></div><div id="swFx" class="swFx"></div><div id="swDesc" class="swDesc"></div></div>
+    </div>
+    <div class="row btns"><button class="btn big" data-act="swGo">В бой</button><button class="btn" data-act="swBack">Назад</button></div>
   </div>
 </div>
 
@@ -143,7 +156,7 @@
     <h2>Пауза</h2>
     <div class="menuBox flat">
       <button class="btn" data-act="resume">Продолжить</button>
-      <button class="btn" data-act="restart">Заново</button>
+      <button class="btn" data-act="restart" id="pauseRestart">Заново</button>
       <button class="btn" data-act="help2">Управление</button>
       <button class="btn" data-act="quit">В главное меню</button>
     </div>
@@ -155,6 +168,21 @@
     <h2>Прохождение</h2>
     <div id="campRow"></div>
     <div class="row btns"><button class="btn big" data-act="campGo">В бой</button><button class="btn" data-act="campReset" id="campResetBtn">Заново</button><button class="btn" data-act="back">Назад</button></div>
+  </div>
+</div>
+
+<div id="online" class="screen hidden">
+  <div class="frame setBox">
+    <h2>Онлайн-дуэль</h2>
+    <p class="note">Бой идёт на вашей карте и броне, мечи у каждого свои. До двух побед.</p>
+    <label class="olRow"><span>Сервер</span><input id="olUrl" type="text" spellcheck="false" autocomplete="off" placeholder="wss://имя.onrender.com"></label>
+    <div class="menuBox flat">
+      <button class="btn" data-act="olQuick">Быстрый поиск</button>
+      <button class="btn" data-act="olCreate">Создать комнату</button>
+      <label class="olRow"><span>Код</span><input id="olCode" type="text" maxlength="4" spellcheck="false" autocomplete="off" placeholder="ABCD"><button class="btn sm" data-act="olJoin">Войти</button></label>
+      <button class="btn" data-act="olBack">Назад</button>
+    </div>
+    <p id="olStatus" class="note olStatus"></p>
   </div>
 </div>
 
@@ -173,6 +201,7 @@
 <script src="js/world.js"></script>
 <script src="js/maps.js"></script>
 <script src="js/combat.js"></script>
+<script src="js/swords.js"></script>
 <script src="js/fighter.js"></script>
 <script src="js/rig.js"></script>
 <script src="js/dummy.js"></script>
@@ -180,6 +209,8 @@
 <script src="js/ai.js"></script>
 <script src="js/game.js"></script>
 <script src="js/ui.js"></script>
+<script src="js/netconfig.js"></script>
+<script src="js/net.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

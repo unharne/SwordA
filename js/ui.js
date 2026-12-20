@@ -127,7 +127,7 @@ class UI {
     const p = g.player, e = g.foe; if (!p) return;
     const $ = this.$, now = performance.now(), dt = Math.min(0.1, (now - (this.lastT || now)) / 1000); this.lastT = now;
     this.unit('p', p, dt);
-    const duel = g.mode === 'duel';
+    const duel = g.mode === 'duel' || g.mode === 'pvp';
     $('topR').classList.toggle('hidden', !duel); $('pips').classList.toggle('hidden', !duel); $('trainPanel').classList.toggle('hidden', duel);
     if (duel) {
       this.unit('e', e, dt);

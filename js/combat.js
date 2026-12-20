@@ -95,8 +95,10 @@ function damageCoef(armor, kind, zone) {
   if (armor === 1 && zone === 'head') c = Math.min(1, c * 1.15);
   return c;
 }
+// генератор для сетевой игры: у обоих игроков одинаковая последовательность (иначе зоны попаданий разойдутся)
+const SimRng = { f: null, s: 1, seed(n) { this.s = (n >>> 0) || 1; this.f = () => { let t = this.s += 0x6D2B79F5; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); this.s = this.s >>> 0; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }, off() { this.f = null; }, rand() { return this.f ? this.f() : Math.random(); } };
 function pickZone(oct) {
-  const z = CUTS[oct].zones; let r = Math.random(), s = 0;
+  const z = CUTS[oct].zones; let r = SimRng.rand(), s = 0;
   for (const [n, w] of z) { s += w; if (r <= s) return n; }
   return z[0][0];
 }
