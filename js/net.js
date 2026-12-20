@@ -12,7 +12,7 @@ class Net {
   }
   static newLive() { return { mx: 0, mz: 0, atk: false, grd: false, aim: [0, 0], gaim: [0, 1], stance: -1, grip: false, dodge: false, kick: false }; }
   reset() {
-    this.tick = 0; this.sent = -1; this.D = 4; this.inp = [new Map(), new Map()]; this.acc = 0; this.stall = 0; this.stallWin = 0;
+    this.tick = 0; this.sent = -1; this.D = 7; this.inp = [new Map(), new Map()]; this.acc = 0; this.stall = 0; this.stallWin = 0;
     this.myH = new Map(); this.peerH = new Map(); this.snapAt = 0; this.pendingSnap = null; this.lastResync = -9; this.resyncs = 0;
     this.hlog = {}; this.holdAt = -1; this.cfg = null; this.rm = [false, false]; this.ended = false;
   }
@@ -51,10 +51,11 @@ class Net {
   }
   adaptDelay() {
     // Ввод должен дойти до соперника за ОДИН путь (≈ RTT/2) + запас на разброс. Раньше брали полный RTT — это вдвое дольше нужного.
-    const a = this.rtts, mn = Math.min(...a), mx = Math.max(...a), one = mn / 2 + (mx - mn) * 0.4;
-    if (this.bump > 0 && performance.now() - this.lastStall > 15000) { this.bump--; this.lastStall = performance.now(); }
-    const want = Math.max(2, Math.min(14, Math.ceil(one / (TICK * 1000)) + 2 + this.bump));
-    if (want > this.D) this.D = want; else if (want < this.D) this.D--;       // растёт сразу, снижается плавно
+    const a = this.rtts, mn = Math.min(...a), mx = Math.max(...a), one = mn / 2 + (mx - mn) * 0.8;
+    if (this.bump > 0 && performance.now() - this.lastStall > 20000) { this.bump--; this.lastStall = performance.now(); }
+    const want = Math.max(6, Math.min(16, Math.ceil(one / (TICK * 1000)) + 3 + this.bump));
+    // плавность важнее минимальной задержки: ожидание пакета = видимый «фриз», а затем рывок
+    if (want > this.D) this.D = want; else if (want < this.D && performance.now() - (this.dDown || 0) > 5000) { this.D--; this.dDown = performance.now(); }       // растёт сразу, снижается плавно
   }
   // ---------- сообщения между игроками ----------
   onRel(d) {
@@ -102,14 +103,14 @@ class Net {
   // ---------- главный шаг: вызывается каждый кадр ----------
   frame(dt) {
     const g = this.game; if (!this.active || !g.player || g.paused) return;
-    this.acc = Math.min(0.2, this.acc + dt); let steps = 0, out = [];
+    this.acc = Math.min(0.1, this.acc + dt); let steps = 0, out = [];
     const me = this.side, op = 1 - me;
-    while (this.acc >= TICK * 0.93 && steps < 5) {     // допуск 7% убирает «дребезг» 0/2 тика на кадр при vsync
+    while (this.acc >= TICK * 0.93 && steps < 2) {     // допуск 7% убирает «дребезг» 0/2 тика на кадр при vsync
       // отправляем свой ввод на D тиков вперёд
       while (this.sent < this.tick + this.D) { const s = this.sample(); this.sent++; this.inp[me].set(this.sent, s); out.push([this.sent, this.pack(s)]); }
       if (out.length) { this.rel({ k: 'i', a: out }); out = []; }
       const t = this.tick, a = this.inp[0].get(t), b = this.inp[1].get(t);
-      if (!a || !b) { if (this.stall === 0) { this.stN++; const n = performance.now(); if (n - this.lastStall > 3000 && this.stN >= 3) { this.bump = Math.min(4, this.bump + 1); this.lastStall = n; this.stN = 0; this.D = Math.min(14, this.D + 1); } else if (n - this.lastStall > 3000) { this.stN = 0; } } this.stall += dt; break; }   // потерянное на ожидании время потом нагоняется (до 5 тиков за кадр), иначе игра идёт «в замедлении»
+      if (!a || !b) { if (this.stall === 0) { const n = performance.now(); if (n - this.lastStall > 1000) { this.bump = Math.min(6, this.bump + 1); this.lastStall = n; this.D = Math.min(16, this.D + 1); } } this.stall += dt; break; }   // потерянное на ожидании время потом нагоняется (до 5 тиков за кадр), иначе игра идёт «в замедлении»
       if (this.holdAt === t && !(this.pendingSnap && this.pendingSnap.t === t)) { this.holdMs = (this.holdMs || 0) + dt; if (this.holdMs > 3) { this.holdAt = -1; this.holdMs = 0; } else { this.stall += dt; this.acc = Math.min(this.acc, TICK * 2); break; } }
       this.stall = 0;
       // снимки для пересинхронизации
