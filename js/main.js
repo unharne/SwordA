@@ -71,8 +71,8 @@
     camp: () => { prevScreen = 'menu'; renderCamp(); ui.show('camp'); }, campGo: () => { if (S.camp >= CAMPAIGN.length) S.camp = 0; begin('camp'); },
     campReset: () => { S.camp = 0; save(); renderCamp(); },
     duel: () => { prevScreen = 'menu'; ui.show('duelSetup'); }, train: () => begin('train'),
-    settings: () => { prevScreen = 'menu'; ui.show('settings'); }, help: () => { prevScreen = 'menu'; ui.show('help'); },
-    help2: () => { prevScreen = 'pause'; ui.show('help'); },
+    settings: () => { prevScreen = 'menu'; ui.show('settings'); },
+    settings2: () => { prevScreen = 'pause'; ui.show('settings'); },
     back: () => ui.show(prevScreen), startDuel: () => begin('duel'), resume, quit, restart: () => begin(lastMode),
   };
   document.addEventListener('click', e => { const b = e.target.closest('[data-act]'); if (b) { snd.init(); snd.play('ui'); acts[b.dataset.act](); } });
