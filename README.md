@@ -10,6 +10,4 @@
 
 <p align="center">
   <a href="https://sworda.vercel.app/">Играть в SwordA</a>
-  ·
-  <a href="https://github.com/unharne/SwordA">Исходный проект</a>
 </p>
