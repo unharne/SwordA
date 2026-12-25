@@ -259,20 +259,11 @@ const Rig = {
       r.draw('cube', M4.basis(V.madd(R.swG, wA, 0.45), wf.x, wf.y, wf.z, 0.02, 0.03, 0.9), [0.05, 0.05, 0.07], 3, 0);
       r.draw('cube', M4.basis(V.madd(R.swG, wA, 0.47), wf.x, wf.y, wf.z, 0.006, 0.034, 0.86), [0.62, 0.6, 0.66], 0, 0.35);
     } else {
-      this.swordDraw(r, R.swG, R.swTip, R.swPom, wA, wf, rt, up, LEATH, [0.07, 0.02, 0.016, 0.026, 0.36, 0.045, 0.075, 0.9]);
-      return;
+      r.limb(R.swG, R.swTip, 0.07, 0.02, [0.8, 0.83, 0.9], rt, 3);
+      r.draw('cube', M4.basis(V.madd(R.swG, wA, 0.45), wf.x, wf.y, wf.z, 0.016, 0.026, 0.9), [0.55, 0.58, 0.65], 3, 0.25);
     }
     r.box(R.swG, wf, 0.36, 0.045, 0.045, [0.55, 0.45, 0.2], 3);
     r.limb(R.swG, R.swPom, 0.04, 0.04, LEATH, up); r.box(R.swPom, wf, 0.075, 0.075, 0.075, [0.55, 0.45, 0.2], 3);
-  },
-  // меч выбранного вида: клинок, кромка, свечение, гарда и камень в навершии
-  swordDraw(r, G, T, P, wA, wf, rt, up, LEATH, k) {
-    const sw = this.sword || SWORDS[0], mt = sw.metal ? 3 : 0, pul = 0.85 + 0.15 * Math.sin(this.time * 5);
-    r.limb(G, T, k[0] * sw.bw, k[1], sw.blade, rt, mt);
-    r.draw('cube', M4.basis(V.madd(G, wA, 0.45), wf.x, wf.y, wf.z, k[2], k[3], 0.9), sw.edge, mt, sw.glow * pul);
-    if (sw.glow > 0.5) r.draw('cube', M4.basis(V.madd(G, wA, 0.46), wf.x, wf.y, wf.z, k[2] * 0.5, k[3] * 1.25, 0.86), sw.edge, 0, sw.glow * pul);
-    r.box(G, wf, k[4] * sw.gw, k[5], k[5], sw.guard, 3);
-    r.limb(G, P, 0.04, 0.04, LEATH, up); r.box(P, wf, k[6], k[6], k[6], sw.gem || sw.guard, sw.gem ? 0 : 3, sw.gem ? k[7] : 0);
   },
 };
 // ===== вид от первого лица: видны только предплечья, кисти и меч (модель слегка вынесена вперёд, как в FPS) =====
@@ -291,7 +282,10 @@ Rig.renderFP = function (r) {
     r.box(hd, bodyFrame, 0.085, 0.085, 0.085, LEATH);
   }
   const g = R.sg, G = o(R.swG), T = o(R.swTip), P = o(R.swPom), wA = this.dirWorld(g.a), wf = frameZ(wA, V.madd(up, rt, 0.2));
-  this.swordDraw(r, G, T, P, wA, wf, rt, up, LEATH, [0.06, 0.018, 0.012, 0.024, 0.3, 0.04, 0.042, 0.25]);
+  r.limb(G, T, 0.06, 0.018, [0.8, 0.83, 0.9], rt, 3);
+  r.draw('cube', M4.basis(V.madd(G, wA, 0.45), wf.x, wf.y, wf.z, 0.012, 0.024, 0.9), [0.55, 0.58, 0.65], 3, 0.25);
+  r.box(G, wf, 0.3, 0.04, 0.04, [0.55, 0.45, 0.2], 3);
+  r.limb(G, P, 0.035, 0.035, LEATH, up); r.box(P, wf, 0.065, 0.065, 0.065, [0.55, 0.45, 0.2], 3);
 };
 Object.assign(Fighter.prototype, Rig);
 if (typeof module !== 'undefined') module.exports = { Rig, guardPoseFor, cutPose, ZONE_Y };

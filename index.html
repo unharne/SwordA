@@ -35,7 +35,6 @@
   </div>
   <div id="pips"></div>
   <div id="banner"></div>
-  <div id="netBar" class="hidden"><span id="netPing"></span><span id="netWait">ожидание соперника…</span></div>
   <div id="popups"></div>
   <div id="cross"></div>
   <div id="wheelBox"><canvas id="wheel" width="150" height="150"></canvas></div>
@@ -60,10 +59,9 @@
     <nav class="codex" id="mainBtns">
       <button class="mi" data-act="camp"><i class="num">0</i><span><b>Прохождение</b><small>восемь поединков, финал — Тёмный лорд</small></span></button>
       <button class="mi" data-act="duel"><i class="num">I</i><span><b>Дуэль</b><small>до двух побед против ИИ</small></span></button>
-      <button class="mi" data-act="online"><i class="num">II</i><span><b>Онлайн-дуэль</b><small>поединок с живым соперником</small></span></button>
-      <button class="mi" data-act="train"><i class="num">III</i><span><b>Тренировка</b><small>соломенная мишень и журнал ударов</small></span></button>
-      <button class="mi" data-act="inv"><i class="num">IV</i><span><b>Инвентарь</b><small>мечи и скины клинков</small></span></button>
-      <button class="mi" data-act="settings"><i class="num">V</i><span><b>Настройки</b><small>управление мышью, звук, картинка</small></span></button>
+      <button class="mi" data-act="train"><i class="num">II</i><span><b>Тренировка</b><small>соломенная мишень и журнал ударов</small></span></button>
+      <button class="mi" data-act="settings"><i class="num">III</i><span><b>Настройки</b><small>управление мышью, звук, картинка</small></span></button>
+      <button class="mi" data-act="help"><i class="num">IV</i><span><b>Управление</b><small>клавиши, стойки, приёмы</small></span></button>
     </nav>
       </div>
   <aside class="mRight">
@@ -83,22 +81,9 @@
   </div>
 </div>
 
-<div id="swords" class="screen hidden">
-  <div class="frame setBox swBox">
-    <h2>Инвентарь</h2>
-    <div class="invTab"><b>Мечи и скины</b><small>выбранный меч виден и вам, и сопернику в онлайн-дуэли</small></div>
-    <div class="swWrap">
-      <div id="swList" class="swList"></div>
-      <div class="swView"><canvas id="swCv" width="120" height="120"></canvas><div id="swName" class="swName"></div><div id="swFx" class="swFx"></div><div id="swDesc" class="swDesc"></div></div>
-    </div>
-    <div class="row btns"><button class="btn big" data-act="swBack">Готово</button></div>
-  </div>
-</div>
-
 <div id="settings" class="screen hidden">
   <div class="frame setBox">
     <h2>Настройки</h2>
-    <div class="row"><label>Скорость выбора удара и защиты</label><input type="range" id="sAim" min="0.2" max="1.5" step="0.05" value="0.55"><span id="sAimV">55%</span></div>
     <div class="row"><label>Чувствительность мыши</label><input type="range" id="sSens" min="0.4" max="2.5" step="0.05" value="1"><span id="sSensV">1.0</span></div>
     <div class="row"><label>Громкость</label><input type="range" id="sVol" min="0" max="1" step="0.05" value="0.8"><span id="sVolV">80%</span></div>
     <div class="row"><label>Музыка</label><div class="seg" data-key="music"><button data-v="1" class="on">Вкл</button><button data-v="0">Выкл</button></div></div>
@@ -158,8 +143,8 @@
     <h2>Пауза</h2>
     <div class="menuBox flat">
       <button class="btn" data-act="resume">Продолжить</button>
-      <button class="btn" data-act="restart" id="pauseRestart">Заново</button>
-      <button class="btn" data-act="settings2">Настройки</button>
+      <button class="btn" data-act="restart">Заново</button>
+      <button class="btn" data-act="help2">Управление</button>
       <button class="btn" data-act="quit">В главное меню</button>
     </div>
   </div>
@@ -170,21 +155,6 @@
     <h2>Прохождение</h2>
     <div id="campRow"></div>
     <div class="row btns"><button class="btn big" data-act="campGo">В бой</button><button class="btn" data-act="campReset" id="campResetBtn">Заново</button><button class="btn" data-act="back">Назад</button></div>
-  </div>
-</div>
-
-<div id="online" class="screen hidden">
-  <div class="frame setBox">
-    <h2>Онлайн-дуэль</h2>
-    <p class="note">Бой идёт на вашей карте и броне, мечи у каждого свои. До двух побед.</p>
-    <label class="olRow"><span>Сервер</span><input id="olUrl" type="text" spellcheck="false" autocomplete="off" placeholder="wss://имя.onrender.com"></label>
-    <div class="menuBox flat">
-      <button class="btn" data-act="olQuick">Быстрый поиск</button>
-      <button class="btn" data-act="olCreate">Создать комнату</button>
-      <label class="olRow"><span>Код</span><input id="olCode" type="text" maxlength="4" spellcheck="false" autocomplete="off" placeholder="ABCD"><button class="btn sm" data-act="olJoin">Войти</button></label>
-      <button class="btn" data-act="olBack">Назад</button>
-    </div>
-    <p id="olStatus" class="note olStatus"></p>
   </div>
 </div>
 
@@ -203,7 +173,6 @@
 <script src="js/world.js"></script>
 <script src="js/maps.js"></script>
 <script src="js/combat.js"></script>
-<script src="js/swords.js"></script>
 <script src="js/fighter.js"></script>
 <script src="js/rig.js"></script>
 <script src="js/dummy.js"></script>
@@ -211,8 +180,6 @@
 <script src="js/ai.js"></script>
 <script src="js/game.js"></script>
 <script src="js/ui.js"></script>
-<script src="js/netconfig.js"></script>
-<script src="js/net.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
